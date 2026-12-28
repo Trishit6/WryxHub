@@ -12,8 +12,8 @@ export const initTheme = () => {
     savedTheme = null;
   }
 
-  // Use saved theme if available; default to crisp Light Mode otherwise.
-  const theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "light";
+  // Use saved theme if available; default to Dark Mode otherwise.
+  const theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
 
   // Apply theme to html element. The `dark` class drives the workspace and guest
   // dark: variants, so it must match `data-theme` before the first paint.

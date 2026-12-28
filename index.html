@@ -8,7 +8,7 @@
       (function () {
         try {
           var saved = localStorage.getItem('wryxhub-theme') || localStorage.getItem('freebuff-theme');
-          var theme = saved === 'light' || saved === 'dark' ? saved : 'light';
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
           var root = document.documentElement;
           root.setAttribute('data-theme', theme);
           root.classList.toggle('dark', theme === 'dark');
