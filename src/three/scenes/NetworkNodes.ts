@@ -54,11 +54,11 @@ interface NetworkLink {
 
 // Five clearly visible elliptical orbit paths with distinct inclinations (foreground/background depth)
 const ORBIT_PATHS: readonly OrbitPathSpec[] = [
-  { a: 2.38, b: 1.92, rx: 0.4, ry: 0.18, rz: -0.22, opacity: 0.4, tone: 0.2 },
-  { a: 2.62, b: 2.1, rx: -0.52, ry: -0.26, rz: 0.36, opacity: 0.34, tone: 0.72 },
-  { a: 2.9, b: 2.3, rx: 0.78, ry: 0.46, rz: 0.16, opacity: 0.28, tone: 0.38 },
-  { a: 2.46, b: 2.22, rx: 1.05, ry: -0.62, rz: 0.52, opacity: 0.26, tone: 0.55 },
-  { a: 3.08, b: 2.42, rx: -0.34, ry: 0.82, rz: -0.44, opacity: 0.24, tone: 0.15 },
+  { a: 2.1, b: 1.72, rx: 0.4, ry: 0.18, rz: -0.22, opacity: 0.5, tone: 0.2 },
+  { a: 2.32, b: 1.9, rx: -0.52, ry: -0.26, rz: 0.36, opacity: 0.44, tone: 0.72 },
+  { a: 2.52, b: 2.06, rx: 0.78, ry: 0.46, rz: 0.16, opacity: 0.38, tone: 0.38 },
+  { a: 2.18, b: 2.0, rx: 1.05, ry: -0.62, rz: 0.52, opacity: 0.34, tone: 0.55 },
+  { a: 2.66, b: 2.16, rx: -0.34, ry: 0.82, rz: -0.44, opacity: 0.3, tone: 0.15 },
 ];
 
 const NODE_SPECS: readonly OrbitNodeSpec[] = [
@@ -66,7 +66,7 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 0,
     kind: 'lime',
-    radius: 0.215,
+    radius: 0.27,
     orbitIndex: 0,
     angleOffset: 0.62,
     speed: 0.14,
@@ -79,18 +79,19 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 1,
     kind: 'lime',
-    radius: 0.185,
+    radius: 0.235,
     orbitIndex: 1,
     angleOffset: 2.72,
     speed: -0.11,
     bobAmp: 0.15,
     bobFreq: 0.64,
     hasPulseRing: true,
+    badge: 'user',
   },
   {
     id: 2,
     kind: 'lime',
-    radius: 0.16,
+    radius: 0.205,
     orbitIndex: 2,
     angleOffset: 4.65,
     speed: 0.125,
@@ -104,7 +105,7 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 3,
     kind: 'cyan',
-    radius: 0.155,
+    radius: 0.2,
     orbitIndex: 3,
     angleOffset: 1.5,
     speed: 0.16,
@@ -116,18 +117,19 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 4,
     kind: 'cyan',
-    radius: 0.138,
+    radius: 0.18,
     orbitIndex: 4,
     angleOffset: 3.62,
     speed: -0.12,
     bobAmp: 0.11,
     bobFreq: 0.78,
     hasPulseRing: true,
+    badge: 'audio',
   },
   {
     id: 5,
     kind: 'cyan',
-    radius: 0.128,
+    radius: 0.165,
     orbitIndex: 2,
     angleOffset: 5.5,
     speed: 0.14,
@@ -140,7 +142,7 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 6,
     kind: 'micro',
-    radius: 0.075,
+    radius: 0.09,
     orbitIndex: 1,
     angleOffset: 0.15,
     speed: -0.1,
@@ -150,7 +152,7 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 7,
     kind: 'micro',
-    radius: 0.068,
+    radius: 0.082,
     orbitIndex: 4,
     angleOffset: 2.08,
     speed: 0.15,
@@ -469,12 +471,12 @@ export class NetworkNodes {
             float spec = pow(max(0.0, dot(normalize(vNormal), normalize(vec3(-0.45, 0.65, 0.6)))), 18.0);
             float innerRim = pow(1.0 - ndotv, 6.0);
             vec3 tint = mix(uDarkCol, uLightCol, uThemeMix);
-            // Dark mode: additive luminous shell. Light mode: smoked dark glass chip with bright rim.
-            vec3 darkCol = tint * (0.9 + innerRim * 0.8) + vec3(spec * 0.9);
-            float edge = clamp(fresnel + innerRim * 0.45 + spec * 0.85, 0.0, 1.0);
-            vec3 lightCol = mix(vec3(0.035, 0.11, 0.16), tint * (1.05 + innerRim * 0.7) + vec3(spec * 0.8), edge);
-            float darkAlpha = 0.22 + fresnel * 0.86 + innerRim * 0.4 + spec * 0.62;
-            float lightAlpha = mix(0.84, 1.0, edge);
+            // Dark mode: additive luminous glass shell. Light mode: smoked glass chip with bright rim.
+            vec3 darkCol = tint * (0.95 + innerRim * 0.85) + vec3(spec * 1.05);
+            float edge = clamp(fresnel + innerRim * 0.5 + spec * 0.9, 0.0, 1.0);
+            vec3 lightCol = mix(vec3(0.06, 0.17, 0.24), tint * (1.05 + innerRim * 0.7) + vec3(spec * 0.85), edge);
+            float darkAlpha = 0.16 + fresnel * 0.95 + innerRim * 0.42 + spec * 0.68;
+            float lightAlpha = mix(0.72, 0.98, edge);
             vec3 col = mix(darkCol, lightCol, uThemeMix);
             float alpha = mix(darkAlpha, lightAlpha, uThemeMix);
             gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
@@ -529,7 +531,7 @@ export class NetworkNodes {
         depthWrite: false,
       });
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.scale.setScalar(spec.radius * 0.36);
+      coreMesh.scale.setScalar(spec.radius * 0.46);
       // Draw after the glass shell so the bright core stays visible inside the smoked glass
       coreMesh.renderOrder = 3;
 
@@ -543,7 +545,7 @@ export class NetworkNodes {
         blending: additive,
       });
       const haloSprite = new THREE.Sprite(haloMat);
-      haloSprite.scale.setScalar(spec.radius * (spec.kind === 'lime' ? 3.4 : 3.0));
+      haloSprite.scale.setScalar(spec.radius * (spec.kind === 'lime' ? 3.0 : 2.8));
 
       // Wide outer ambient glow behind the node
       const haloMat2 = new THREE.SpriteMaterial({
@@ -555,7 +557,7 @@ export class NetworkNodes {
         blending: additive,
       });
       const haloSprite2 = new THREE.Sprite(haloMat2);
-      haloSprite2.scale.setScalar(spec.radius * (spec.kind === 'micro' ? 4.6 : 5.6));
+      haloSprite2.scale.setScalar(spec.radius * (spec.kind === 'micro' ? 4.4 : 4.8));
 
       group.add(haloSprite2, haloSprite, glassMesh, coreMesh);
 
@@ -620,8 +622,8 @@ export class NetworkNodes {
           blending: additive,
         });
         const badge = new THREE.Sprite(badgeMat);
-        badge.position.set(spec.radius * 1.45, spec.radius * 1.35, 0);
-        badge.scale.setScalar(spec.radius * 1.15);
+        badge.position.set(spec.radius * 1.55, spec.radius * 1.45, 0);
+        badge.scale.setScalar(spec.radius * 1.35);
         group.add(badge);
       }
 
@@ -740,13 +742,20 @@ export class NetworkNodes {
 
       const breathe = 1 + Math.sin(t * 2.1 + idx * 1.15) * (s.kind === 'lime' ? 0.14 : 0.08);
       // Inner core gently pulses inside the glass shell
-      const corePulse = 0.34 + 0.022 * Math.sin(t * 2.2 + idx * 1.3);
+      const corePulse = 0.44 + 0.025 * Math.sin(t * 2.2 + idx * 1.3);
       if (s.kind === 'lime') {
-        n.coreMat.color.copy(this._lime).multiplyScalar(themeMix < 0.5 ? 1.3 : 1.12);
+        // Luminous near-white core tinted with lime, inside a translucent glass shell
+        n.coreMat.color
+          .copy(this._lime)
+          .lerp(this._white, themeMix < 0.5 ? 0.4 : 0.16)
+          .multiplyScalar(themeMix < 0.5 ? 1.12 : 1.05);
         n.haloMat.color.copy(this._lime);
         n.haloMat.opacity = (0.36 + Math.sin(t * 1.9 + idx) * 0.07) * reveal * (themeMix < 0.5 ? 1 : 0.85);
       } else if (s.kind === 'cyan') {
-        n.coreMat.color.copy(this._cyan).multiplyScalar(themeMix < 0.5 ? 1.22 : 1.08);
+        n.coreMat.color
+          .copy(this._cyan)
+          .lerp(this._white, themeMix < 0.5 ? 0.42 : 0.18)
+          .multiplyScalar(themeMix < 0.5 ? 1.12 : 1.05);
         n.haloMat.color.copy(this._cyan);
         n.haloMat.opacity = (0.3 + Math.sin(t * 1.6 + idx) * 0.06) * reveal * (themeMix < 0.5 ? 1 : 0.85);
       } else {
@@ -784,11 +793,13 @@ export class NetworkNodes {
           const barH = s.radius * 0.42 * level;
           bar.mesh.scale.y = barH;
           bar.mesh.position.y = -s.radius * 1.5 + barH * 0.5;
+          // Keep equalizer bars facing the camera so they never turn edge-on
+          bar.mesh.quaternion.copy(cameraQuat);
         }
       }
 
       if (n.badgeMat) {
-        n.badgeMat.opacity = (0.48 + Math.sin(t * 1.25 + idx * 1.4) * 0.1) * reveal * (themeMix < 0.5 ? 1 : 1.35);
+        n.badgeMat.opacity = (0.6 + Math.sin(t * 1.25 + idx * 1.4) * 0.1) * reveal;
       }
     });
 

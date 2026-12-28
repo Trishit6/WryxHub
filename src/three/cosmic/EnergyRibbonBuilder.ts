@@ -39,161 +39,143 @@ export interface RibbonBuildResult {
 }
 
 const COLOR_PAIRS: Record<RibbonKind, { dark: string; light: string }> = {
-  cyan: { dark: '#45C9ED', light: '#35C4EA' },
-  blue: { dark: '#4D9BFF', light: '#4C93FF' },
-  lime: { dark: '#B5F45C', light: '#A9EC55' },
-  emerald: { dark: '#2FE6A0', light: '#2EDCA0' },
-  ice: { dark: '#DCF7FF', light: '#CDEEFF' },
+  cyan: { dark: '#3FC6EE', light: '#32BCE6' },
+  blue: { dark: '#3F8FFF', light: '#3F88F5' },
+  lime: { dark: '#B7F55E', light: '#A9EC55' },
+  emerald: { dark: '#2BE39B', light: '#2AD695' },
+  ice: { dark: '#CCF2FF', light: '#C2E8FF' },
 };
 
-// Intertwined infinity / figure-eight ribbons with different 3D orientations.
+// Intertwined infinity / figure-eight ribbon bands with distinct 3D orientations.
+// Two dominant bands (cyan + lime) carry the composition; emerald, blue and a fine
+// ice band add the layered depth visible in the reference. Amplitudes stay well
+// inside the glass shell so curves remain smooth and never kink at the rim.
 const RIBBON_SPECS: readonly RibbonSpec[] = [
-  // Primary cyan infinity ribbon — fills the sphere on a gentle diagonal
+  // Primary cyan infinity ribbon — broad ribbon band on a gentle diagonal
   {
     kind: 'cyan',
-    a: 1.36,
-    b: 0.78,
-    c: 0.52,
+    a: 1.32,
+    b: 0.7,
+    c: 0.48,
     p: 1,
     q: 2,
     r: 1,
     delta: 0.0,
-    phase: 0.3,
-    rotX: 0.42,
-    rotY: 0.22,
-    rotZ: -0.18,
-    strands: 5,
-    spread: 0.03,
-    tube: 0.011,
-    twist: 0.0,
-    opacity: 0.95,
+    phase: 0.2,
+    rotX: 0.3,
+    rotY: 0.18,
+    rotZ: -0.1,
+    strands: 9,
+    spread: 0.085,
+    tube: 0.008,
+    twist: 0.85,
+    opacity: 0.88,
     halo: true,
     counter: false,
   },
-  // Primary lime/emerald infinity ribbon — counter-rotating, steeper tilt
+  // Primary lime infinity ribbon — counter-rotating, steeper tilt
   {
-    kind: 'emerald',
-    a: 1.28,
-    b: 0.7,
-    c: 0.56,
+    kind: 'lime',
+    a: 1.26,
+    b: 0.66,
+    c: 0.52,
     p: 1,
     q: 2,
     r: 1,
-    delta: 1.6,
-    phase: 1.4,
-    rotX: -0.5,
-    rotY: 0.55,
-    rotZ: 0.58,
-    strands: 4,
-    spread: 0.026,
-    tube: 0.0105,
-    twist: 0.0,
-    opacity: 0.9,
+    delta: 1.55,
+    phase: 1.2,
+    rotX: -0.38,
+    rotY: 0.42,
+    rotZ: 0.46,
+    strands: 8,
+    spread: 0.076,
+    tube: 0.0078,
+    twist: 0.85,
+    opacity: 0.84,
     halo: true,
     counter: true,
   },
-  // Electric blue knot ribbon — denser (2,3) loop with depth
+  // Emerald ribbon — tighter (2,3) knot with depth
   {
-    kind: 'blue',
-    a: 1.24,
-    b: 0.72,
-    c: 0.48,
+    kind: 'emerald',
+    a: 1.1,
+    b: 0.56,
+    c: 0.42,
     p: 2,
     q: 3,
     r: 1,
-    delta: 0.7,
-    phase: 2.6,
-    rotX: 0.9,
-    rotY: -0.35,
-    rotZ: 0.35,
-    strands: 3,
-    spread: 0.022,
-    tube: 0.008,
-    twist: 0.35,
-    opacity: 0.72,
-    halo: false,
-    counter: true,
-  },
-  // Lime secondary ribbon — vertical figure-eight wrapping the core
-  {
-    kind: 'lime',
-    a: 1.2,
-    b: 0.64,
-    c: 0.54,
-    p: 1,
-    q: 3,
-    r: 2,
-    delta: 2.1,
-    phase: 0.9,
-    rotX: -0.25,
-    rotY: -0.75,
-    rotZ: 0.2,
-    strands: 3,
-    spread: 0.022,
-    tube: 0.008,
-    twist: 0.25,
-    opacity: 0.74,
-    halo: false,
-    counter: false,
-  },
-  // Fine ice-white filament ribbon — high-frequency braid
-  {
-    kind: 'ice',
-    a: 1.16,
-    b: 0.56,
-    c: 0.44,
-    p: 1,
-    q: 2,
-    r: 3,
-    delta: 3.2,
-    phase: 2.2,
-    rotX: 0.2,
-    rotY: 0.9,
-    rotZ: -0.6,
-    strands: 2,
-    spread: 0.016,
-    tube: 0.0055,
+    delta: 0.8,
+    phase: 2.4,
+    rotX: 0.8,
+    rotY: -0.3,
+    rotZ: 0.25,
+    strands: 5,
+    spread: 0.046,
+    tube: 0.0064,
     twist: 0.5,
     opacity: 0.52,
     halo: false,
+    counter: true,
+  },
+  // Electric blue secondary figure-eight from the other side
+  {
+    kind: 'blue',
+    a: 1.0,
+    b: 0.5,
+    c: 0.44,
+    p: 1,
+    q: 2,
+    r: 2,
+    delta: 2.1,
+    phase: 0.7,
+    rotX: -0.25,
+    rotY: -0.6,
+    rotZ: 0.18,
+    strands: 5,
+    spread: 0.04,
+    tube: 0.0058,
+    twist: 0.5,
+    opacity: 0.48,
+    halo: false,
     counter: false,
   },
-  // Cyan secondary ribbon — counter-rotating figure-eight from the other side
+  // Fine ice-white filament ribbon — delicate high-frequency braid
   {
-    kind: 'cyan',
-    a: 1.1,
-    b: 0.62,
-    c: 0.5,
-    p: 2,
-    q: 1,
-    r: 2,
-    delta: 4.4,
-    phase: 3.4,
-    rotX: -0.8,
-    rotY: 0.4,
-    rotZ: -0.5,
-    strands: 3,
-    spread: 0.02,
-    tube: 0.0075,
-    twist: 0.3,
-    opacity: 0.66,
+    kind: 'ice',
+    a: 0.9,
+    b: 0.4,
+    c: 0.32,
+    p: 1,
+    q: 2,
+    r: 3,
+    delta: 3.0,
+    phase: 1.9,
+    rotX: 0.15,
+    rotY: 0.8,
+    rotZ: -0.55,
+    strands: 2,
+    spread: 0.024,
+    tube: 0.0048,
+    twist: 0.6,
+    opacity: 0.36,
     halo: false,
-    counter: true,
+    counter: false,
   },
 ];
 
-const LOOP_STEPS = 220;
-const TUBULAR_SEGMENTS = 260;
+const LOOP_STEPS = 200;
+const TUBULAR_SEGMENTS = 220;
 
 /**
- * Builds intertwined 3D infinity / figure-eight energy ribbons for the glass core.
- * Every ribbon is a closed Lissajous loop made of fine parallel filaments plus an
- * optional soft additive halo tube. Geometry and materials are created once here;
- * the per-frame update only writes shader uniforms.
+ * Builds intertwined 3D infinity / figure-eight energy ribbon bands for the glass
+ * core. Every band is a closed Lissajous loop made of fine parallel filaments
+ * twisted into a ribbon, plus an optional soft additive halo tube. Geometry and
+ * materials are created once here; the per-frame update only writes shader uniforms.
  */
 export function buildEnergyRibbons(
   coreRadius: number,
-  themeMix: number
+  themeMix: number,
+  lowDetail = false
 ): RibbonBuildResult {
   const objects: RibbonObject[] = [];
   const sparkPositions: number[] = [];
@@ -205,9 +187,10 @@ export function buildEnergyRibbons(
   const tmp = new THREE.Vector3();
 
   RIBBON_SPECS.forEach((spec, idx) => {
+    if (lowDetail && spec.kind === 'ice') return;
     euler.set(spec.rotX, spec.rotY, spec.rotZ);
 
-    // 1. Base closed loop, clamped inside the glass shell so tips hug the rim
+    // 1. Base closed loop, gently bounded inside the glass shell
     const basePoints: THREE.Vector3[] = [];
     for (let i = 0; i < LOOP_STEPS; i++) {
       const theta = (i / LOOP_STEPS) * Math.PI * 2;
@@ -217,7 +200,6 @@ export function buildEnergyRibbons(
         spec.c * Math.cos(spec.r * theta)
       );
       tmp.applyEuler(euler);
-      tmp.multiplyScalar(1.07);
       if (tmp.length() > maxR) tmp.setLength(maxR);
       basePoints.push(tmp.clone());
     }
@@ -279,19 +261,21 @@ export function buildEnergyRibbons(
           float pulseA = pow(0.5 + 0.5 * sin(vU * 6.2831853 * 2.0 - uTime * 1.05 + uPhase * 1.7), 4.0);
           float pulseB = pow(0.5 + 0.5 * sin(vU * 6.2831853 * 3.0 + uTime * 0.72 + uPhase * 2.4), 6.0);
           float hot = clamp(pulseA + pulseB, 0.0, 1.0);
-          vec3 col = mix(base, white, hot * mix(0.32, 0.24, uThemeMix)) * mix(0.95 + 0.7 * hot, 1.0 + 0.55 * hot, uThemeMix);
+          // Keep colours saturated: lift toward white only at pulse peaks
+          vec3 col = mix(base, white, hot * mix(0.32, 0.24, uThemeMix)) * mix(0.95 + 0.5 * hot, 1.0 + 0.36 * hot, uThemeMix);
           float coreLift = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.6);
           float haloSoft = mix(1.0, 0.55, uIsHalo);
-          float alpha = uBaseOpacity * (0.5 + 0.5 * coreLift) * (0.72 + 0.55 * hot)
+          float alpha = uBaseOpacity * (0.64 + 0.48 * coreLift) * (0.74 + 0.52 * hot)
                       * haloSoft * mix(1.0, 0.95, uThemeMix) * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         }
       `,
     });
 
-    // 2. Fine parallel filaments around the base loop
-    for (let s = 0; s < spec.strands; s++) {
-      const k = spec.strands === 1 ? 0 : (s / (spec.strands - 1)) * 2 - 1;
+    // 2. Fine parallel filaments twisted into a ribbon band around the base loop
+    const strandCount = lowDetail ? Math.max(2, Math.ceil(spec.strands / 2)) : spec.strands;
+    for (let s = 0; s < strandCount; s++) {
+      const k = strandCount === 1 ? 0 : (s / (strandCount - 1)) * 2 - 1;
       const offset = k * spec.spread;
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i < LOOP_STEPS; i++) {
@@ -313,8 +297,8 @@ export function buildEnergyRibbons(
       const geo = new THREE.TubeGeometry(
         strandCurve,
         TUBULAR_SEGMENTS,
-        spec.tube * (central ? 1.5 : 1.0),
-        6,
+        spec.tube * (central ? 1.55 : 1.0),
+        5,
         true
       );
       const mesh = new THREE.Mesh(geo, baseMat);
@@ -323,15 +307,15 @@ export function buildEnergyRibbons(
     }
 
     // 3. Soft additive halo tube for controlled glow (no post-processing needed)
-    if (spec.halo) {
+    if (spec.halo && !lowDetail) {
       const haloMat = baseMat.clone();
       haloMat.uniforms = THREE.UniformsUtils.clone(baseMat.uniforms);
-      haloMat.uniforms.uBaseOpacity.value = spec.opacity * 0.17;
+      haloMat.uniforms.uBaseOpacity.value = spec.opacity * 0.16;
       haloMat.uniforms.uIsHalo.value = 1;
       const haloGeo = new THREE.TubeGeometry(
         baseCurve,
-        200,
-        spec.tube * 4.2 + 0.014,
+        180,
+        spec.tube * 4.6 + 0.018,
         5,
         true
       );
@@ -341,8 +325,9 @@ export function buildEnergyRibbons(
     }
 
     // 4. Bright energy points sampled along the ribbon
-    for (let s = 1; s <= 6; s++) {
-      const pt = baseCurve.getPointAt(s / 7);
+    const sparkCount = lowDetail ? 3 : 6;
+    for (let s = 1; s <= sparkCount; s++) {
+      const pt = baseCurve.getPointAt(s / (sparkCount + 1));
       sparkPositions.push(pt.x, pt.y, pt.z);
       sparkSeeds.push(idx * 0.87 + s * 1.23);
     }

@@ -201,7 +201,8 @@ export class CosmicEngine {
     // Global cosmic universe layers (persist across ALL guest pages!)
     this.backdrop = new AtmosphericBackdrop(this.animState.themeMix);
     this.starfield = new StarfieldLayer(this.animState.themeMix);
-    this.heroCore = new CommunicationCoreGroup(this.animState.themeMix);
+    const lowDetail = Math.min(window.innerWidth, window.innerHeight) < 768;
+    this.heroCore = new CommunicationCoreGroup(this.animState.themeMix, lowDetail);
     this.scene.add(this.backdrop.group, this.starfield.group, this.heroCore.root);
 
     this.setupGsap();

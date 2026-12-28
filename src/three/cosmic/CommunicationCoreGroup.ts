@@ -58,13 +58,13 @@ export class CommunicationCoreGroup {
   private sparkMat!: THREE.ShaderMaterial;
   private isDark: boolean;
 
-  constructor(initialThemeMix: number) {
+  constructor(initialThemeMix: number, lowDetail = false) {
     this.isDark = initialThemeMix < 0.5;
     this.root.add(this.coreGroup);
     this.coreGroup.add(this.waveGroup, this.counterWaveGroup, this.engravingGroup);
 
     this.buildGlassLayers(initialThemeMix);
-    this.buildInternalWaveforms(initialThemeMix);
+    this.buildInternalWaveforms(initialThemeMix, lowDetail);
 
     this.networkNodes = new NetworkNodes(
       CORE_RADIUS,
@@ -179,12 +179,12 @@ export class CommunicationCoreGroup {
         varying vec3 vViewDir;
         void main() {
           float ndotv = clamp(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0, 1.0);
-          // Clear tinted glass center, subtly denser toward the rim for optical depth
-          vec3 darkCol = mix(vec3(0.07, 0.18, 0.25), vec3(0.028, 0.075, 0.12), ndotv);
+          // Clear tinted glass center, slightly denser toward the rim for optical depth
+          vec3 darkCol = mix(vec3(0.075, 0.2, 0.27), vec3(0.024, 0.066, 0.105), ndotv);
           // Light mode keeps a smoked dark-teal glass interior so the inner glow reads like dark mode
           vec3 lightCol = mix(vec3(0.11, 0.25, 0.33), vec3(0.05, 0.13, 0.2), ndotv);
           vec3 col = mix(darkCol, lightCol, uThemeMix);
-          float alpha = mix(0.20 - ndotv * 0.07, 0.86 - ndotv * 0.04, uThemeMix) * uReveal;
+          float alpha = mix(0.15 - ndotv * 0.05, 0.86 - ndotv * 0.04, uThemeMix) * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.65));
         }
       `,
@@ -240,7 +240,7 @@ export class CommunicationCoreGroup {
           float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
           float rim = pow(1.0 - ndotv, 3.4);
           float swirl = 0.5 + 0.5 * sin(vLocal.y * 3.2 + vLocal.x * 2.4 + uTime * 0.22);
-          float limeMix = smoothstep(0.55, 0.96, swirl) * 0.55;
+          float limeMix = smoothstep(0.55, 0.96, swirl) * 0.45;
           vec3 cyan = mix(uDarkCyan, uLightCyan, uThemeMix);
           vec3 lime = mix(uDarkLime, uLightLime, uThemeMix);
           float causticA = pow(0.5 + 0.5 * sin(vLocal.y * 8.0 + vLocal.x * 6.0 + uTime * 0.35), 4.0);
@@ -326,15 +326,15 @@ export class CommunicationCoreGroup {
 
           // Luminous glass edge: cyan at left/lower, lime at upper/right
           float rimTight = pow(1.0 - ndotv, 4.0);
-          float rimMid = pow(1.0 - ndotv, 2.4) * 0.32;
+          float rimMid = pow(1.0 - ndotv, 2.4) * 0.28;
 
-          float limeArc = smoothstep(-0.08, 0.72, vLocal.x * 0.72 + vLocal.y * 0.68 + 0.06 * sin(uTime * 0.35 + vLocal.z * 2.5));
+          float limeArc = smoothstep(0.02, 0.78, vLocal.x * 0.66 + vLocal.y * 0.74 + 0.05 * sin(uTime * 0.35 + vLocal.z * 2.5));
           vec3 cyan = mix(uDarkCyan, uLightCyan, uThemeMix);
           vec3 lime = mix(uDarkLime, uLightLime, uThemeMix);
-          vec3 rimCol = mix(cyan, lime, limeArc * 0.9);
+          vec3 rimCol = mix(cyan, lime, limeArc * 0.68);
 
           // Inner lime rim band just inside the cyan outer edge
-          float rimLime = pow(1.0 - ndotv, 3.1) * smoothstep(0.02, 0.78, vLocal.y * 0.66 + vLocal.x * 0.5);
+          float rimLime = pow(1.0 - ndotv, 3.2) * smoothstep(0.08, 0.82, vLocal.y * 0.72 + vLocal.x * 0.44);
 
           // Crisp subtle studio glass specular reflections
           vec3 L1 = normalize(vec3(-0.54, 0.72, 0.56));
@@ -346,12 +346,13 @@ export class CommunicationCoreGroup {
           vec3 H2 = normalize(L2 + V);
           float specRight = pow(max(0.0, dot(N, H2)), 64.0);
 
-          vec3 col = rimCol * (rimTight * 1.5 + rimMid)
-                   + lime * rimLime * 0.55
-                   + vec3(0.86, 0.96, 1.0) * (specPin * 0.72 + specArc * mix(0.62, 0.55, uThemeMix))
-                   + lime * (specRight * 0.45);
+          vec3 col = rimCol * (rimTight * 1.25 + rimMid)
+                   + lime * rimLime * 0.36
+                   + cyan * rimTight * 0.25
+                   + vec3(0.86, 0.96, 1.0) * (specPin * 0.78 + specArc * mix(0.62, 0.55, uThemeMix))
+                   + lime * (specRight * 0.38);
 
-          float alpha = (rimTight * 1.0 + rimMid * 0.7 + rimLime * 0.38 + specPin * 0.5 + specArc * 0.35 + specRight * 0.34)
+          float alpha = (rimTight * 0.85 + rimMid * 0.68 + rimLime * 0.28 + specPin * 0.52 + specArc * 0.35 + specRight * 0.3)
                       * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         }
@@ -413,10 +414,10 @@ export class CommunicationCoreGroup {
     });
   }
 
-  private buildInternalWaveforms(themeMix: number): void {
+  private buildInternalWaveforms(themeMix: number, lowDetail: boolean): void {
     // Ribbons and sparks are always additive: they sit inside the dark glass interior.
     const waveBlending = THREE.AdditiveBlending;
-    const { objects, sparkPositions, sparkSeeds } = buildEnergyRibbons(CORE_RADIUS, themeMix);
+    const { objects, sparkPositions, sparkSeeds } = buildEnergyRibbons(CORE_RADIUS, themeMix, lowDetail);
 
     objects.forEach((entry) => {
       const targetGroup = entry.counter ? this.counterWaveGroup : this.waveGroup;
@@ -451,7 +452,7 @@ export class CommunicationCoreGroup {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           vTwinkle = 0.5 + 0.5 * sin(uTime * 1.7 + aSeed * 2.1);
           vTone = fract(aSeed * 0.37);
-          gl_PointSize = (8.0 + vTwinkle * 14.0) * (9.0 / max(4.0, -mv.z));
+          gl_PointSize = (6.0 + vTwinkle * 10.0) * (9.0 / max(4.0, -mv.z));
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -472,7 +473,7 @@ export class CommunicationCoreGroup {
           vec3 lime = mix(uDarkLime, uLightLime, uThemeMix);
           vec3 ice = mix(uLightCyan, vec3(0.92, 0.98, 1.0), 0.6);
           vec3 col = vTone > 0.8 ? ice : (vTone > 0.52 ? lime : cyan);
-          gl_FragColor = vec4(col * 1.25, glow * glow * vTwinkle * 0.95 * uReveal);
+          gl_FragColor = vec4(col * 1.2, glow * glow * vTwinkle * 0.85 * uReveal);
         }
       `,
     });
