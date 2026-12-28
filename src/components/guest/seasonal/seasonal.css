@@ -1,0 +1,366 @@
+/* Isolated seasonal layer (Winter Wonderland). All classes are prefixed
+ * `wryx-seasonal-` / `wryx-christmas-` and every element is pointer-events:
+ * none so the existing landing page layout, interactions and visuals stay
+ * untouched. */
+
+.wryx-seasonal-snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5; /* above cosmic background (z-0), below page content (z-10) */
+  pointer-events: none;
+}
+
+.wryx-seasonal-snow-front {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15; /* in front of page content (z-10), below greeting (z-35) */
+  pointer-events: none;
+}
+
+.wryx-seasonal-cursor {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 36; /* above content (z-10), below navbar (z-40) */
+  pointer-events: none;
+}
+
+.wryx-seasonal-lights {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 4vw;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wryx-seasonal-lights::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(130, 104, 70, 0.28) 12%,
+    rgba(84, 64, 40, 0.34) 50%,
+    rgba(130, 104, 70, 0.28) 88%,
+    transparent
+  );
+}
+
+.wryx-seasonal-bulb {
+  position: relative;
+  width: 4px;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 38% 32%, #fffdf6 0%, #ffe9b8 48%, #d6a04a 100%);
+  box-shadow:
+    0 0 3px 1px rgba(255, 232, 178, 0.72),
+    0 0 12px 4px rgba(255, 196, 108, 0.26),
+    0 0 28px 9px rgba(255, 170, 74, 0.09);
+  opacity: 0.72;
+  animation: wryx-seasonal-twinkle 3.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.wryx-seasonal-greeting {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 35;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  animation: wryx-seasonal-greet-in 0.9s ease-out both;
+}
+
+.wryx-seasonal-greeting-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--wryx-seasonal-accent, #ffd98a);
+  box-shadow: 0 0 10px 1px var(--wryx-seasonal-glow, rgba(255, 214, 140, 0.65));
+}
+
+/* ---------- Christmas decorations (landing page only) ---------- */
+
+.wryx-christmas-snowline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  z-index: 4; /* behind content, above the cosmic background */
+  pointer-events: none;
+  filter: blur(0.35px);
+  background:
+    radial-gradient(54% 100% at 6% 122%, rgba(255, 255, 255, 0.2) 0%, rgba(224, 237, 250, 0.09) 46%, transparent 72%),
+    radial-gradient(62% 112% at 37% 132%, rgba(255, 255, 255, 0.16) 0%, rgba(208, 224, 243, 0.07) 52%, transparent 76%),
+    radial-gradient(48% 100% at 70% 128%, rgba(255, 255, 255, 0.17) 0%, rgba(216, 231, 248, 0.06) 50%, transparent 74%),
+    radial-gradient(46% 100% at 96% 120%, rgba(255, 255, 255, 0.14) 0%, transparent 70%),
+    linear-gradient(to top, rgba(230, 240, 252, 0.06), transparent);
+}
+
+.wryx-christmas-decor {
+  position: fixed;
+  inset: 0;
+  z-index: 6; /* behind page content (z-10) and navbar (z-40) */
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wryx-christmas-pine {
+  position: absolute;
+  top: 0;
+  width: 280px;
+  height: 120px;
+  opacity: 0.95;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.42));
+}
+
+.wryx-christmas-pine-left {
+  left: 0;
+}
+
+.wryx-christmas-pine-right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.wryx-christmas-pine-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wryx-christmas-bauble {
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  transform-origin: top center;
+  animation: wryx-christmas-sway 7.4s ease-in-out infinite;
+}
+
+.wryx-christmas-bauble::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 72px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06),
+    rgba(196, 176, 146, 0.5) 45%,
+    rgba(40, 32, 24, 0.45)
+  );
+}
+
+.wryx-christmas-bauble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 8px;
+  height: 6px;
+  border-radius: 1.5px 1.5px 2px 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    #6f5a35 0%,
+    #e6d3a6 32%,
+    #b79763 55%,
+    #5a4727 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.wryx-christmas-bauble-gold {
+  left: 12%;
+  margin-top: 76px;
+  background:
+    radial-gradient(circle at 34% 25%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 246, 228, 0.28) 9%, rgba(255, 255, 255, 0) 22%),
+    radial-gradient(circle at 71% 77%, rgba(255, 230, 190, 0.24) 0%, rgba(255, 255, 255, 0) 28%),
+    radial-gradient(circle at 48% 46%, #e2cda2 0%, #b08a50 44%, #6b4e24 78%, #3c2a11 100%);
+  box-shadow:
+    inset -4px -5px 10px rgba(0, 0, 0, 0.52),
+    inset 3px 3px 7px rgba(255, 238, 210, 0.22),
+    0 12px 22px -12px rgba(0, 0, 0, 0.7);
+  animation-delay: -2.1s;
+}
+
+.wryx-christmas-bauble-red {
+  right: 12%;
+  margin-top: 98px;
+  background:
+    radial-gradient(circle at 34% 25%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 228, 228, 0.26) 9%, rgba(255, 255, 255, 0) 22%),
+    radial-gradient(circle at 71% 77%, rgba(255, 196, 190, 0.22) 0%, rgba(255, 255, 255, 0) 28%),
+    radial-gradient(circle at 48% 46%, #a5343e 0%, #741b26 46%, #45101a 78%, #24070c 100%);
+  box-shadow:
+    inset -4px -5px 10px rgba(0, 0, 0, 0.56),
+    inset 3px 3px 7px rgba(255, 222, 214, 0.2),
+    0 12px 22px -12px rgba(0, 0, 0, 0.72);
+  animation-delay: -4.6s;
+}
+
+@keyframes wryx-christmas-sway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes wryx-seasonal-twinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+    filter: brightness(0.9);
+  }
+  50% {
+    opacity: 0.9;
+    filter: brightness(1.22);
+  }
+}
+
+@keyframes wryx-seasonal-greet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Light theme adjustments ----------
+ * The landing background is near-white in light mode, so white flakes, glows
+ * and drifts disappear. Darker cool tones keep every layer visible. */
+
+:root:not(.dark) .wryx-seasonal-lights::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(104, 78, 44, 0.45) 12%,
+    rgba(70, 52, 28, 0.6) 50%,
+    rgba(104, 78, 44, 0.45) 88%,
+    transparent
+  );
+}
+
+:root:not(.dark) .wryx-seasonal-bulb {
+  background: radial-gradient(circle at 38% 32%, #fff6dc 0%, #f5bd55 46%, #b97718 100%);
+  box-shadow:
+    0 0 3px 1px rgba(196, 132, 26, 0.7),
+    0 0 10px 3px rgba(217, 146, 20, 0.32),
+    0 0 22px 7px rgba(217, 146, 20, 0.14);
+  opacity: 0.85;
+}
+
+:root:not(.dark) .wryx-seasonal-greeting {
+  box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.28);
+}
+
+:root:not(.dark) .wryx-christmas-snowline {
+  background:
+    radial-gradient(54% 100% at 6% 122%, rgba(255, 255, 255, 0.95) 0%, rgba(150, 190, 230, 0.32) 46%, transparent 74%),
+    radial-gradient(62% 112% at 37% 132%, rgba(255, 255, 255, 0.9) 0%, rgba(150, 190, 230, 0.28) 52%, transparent 78%),
+    radial-gradient(48% 100% at 70% 128%, rgba(255, 255, 255, 0.9) 0%, rgba(150, 190, 230, 0.26) 50%, transparent 76%),
+    radial-gradient(46% 100% at 96% 120%, rgba(255, 255, 255, 0.9) 0%, rgba(150, 190, 230, 0.22) 60%, transparent 80%),
+    linear-gradient(to top, rgba(120, 165, 214, 0.2), transparent);
+}
+
+:root:not(.dark) .wryx-christmas-pine {
+  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.16));
+}
+
+:root:not(.dark) .wryx-christmas-bauble::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.5),
+    rgba(120, 96, 64, 0.6) 45%,
+    rgba(72, 54, 32, 0.7)
+  );
+}
+
+@media (min-width: 640px) {
+  .wryx-seasonal-greeting {
+    left: 24px;
+    bottom: 24px;
+  }
+}
+
+@media (max-width: 639px) {
+  .wryx-seasonal-bulb:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+/* On very narrow screens the greeting would meet the bottom-right
+ * Auto-scroll pill, so lift it above that control. */
+@media (max-width: 359px) {
+  .wryx-seasonal-greeting {
+    left: 12px;
+    bottom: 66px;
+  }
+}
+
+@media (max-width: 899px) {
+  .wryx-christmas-bauble {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .wryx-christmas-pine {
+    width: 168px;
+    height: 72px;
+    opacity: 0.82;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wryx-seasonal-bulb,
+  .wryx-seasonal-greeting,
+  .wryx-christmas-bauble {
+    animation: none;
+  }
+}

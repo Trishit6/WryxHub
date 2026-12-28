@@ -7,31 +7,42 @@ export interface NetworkNodePalette {
   lightCyan: THREE.Color;
 }
 
+interface OrbitPathSpec {
+  a: number;
+  b: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  opacity: number;
+  tone: number; // 0 = cyan, 1 = lime
+}
+
 interface OrbitNodeSpec {
   id: number;
   kind: 'lime' | 'cyan' | 'micro';
   radius: number;
-  orbitA: number;
-  orbitB: number;
-  tiltX: number;
-  tiltY: number;
-  tiltZ: number;
+  orbitIndex: number;
+  angleOffset: number;
   speed: number;
-  phase: number;
   bobAmp: number;
   bobFreq: number;
   hasSoundWaves?: boolean;
   hasPulseRing?: boolean;
+  badge?: 'user' | 'audio' | 'group';
 }
 
 interface OrbitNodeState {
   spec: OrbitNodeSpec;
   group: THREE.Group;
+  coreMesh: THREE.Mesh;
   coreMat: THREE.MeshBasicMaterial;
   haloMat: THREE.SpriteMaterial;
+  haloMat2: THREE.SpriteMaterial;
   ringMesh?: THREE.Mesh;
   ringMat?: THREE.MeshBasicMaterial;
   waveArcs?: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; offset: number }[];
+  bars?: { mesh: THREE.Mesh; seed: number }[];
+  badgeMat?: THREE.SpriteMaterial;
   pos: THREE.Vector3;
 }
 
@@ -41,35 +52,37 @@ interface NetworkLink {
   colorKind: 'lime' | 'cyan' | 'blend';
 }
 
+// Five clearly visible elliptical orbit paths with distinct inclinations (foreground/background depth)
+const ORBIT_PATHS: readonly OrbitPathSpec[] = [
+  { a: 2.38, b: 1.92, rx: 0.4, ry: 0.18, rz: -0.22, opacity: 0.4, tone: 0.2 },
+  { a: 2.62, b: 2.1, rx: -0.52, ry: -0.26, rz: 0.36, opacity: 0.34, tone: 0.72 },
+  { a: 2.9, b: 2.3, rx: 0.78, ry: 0.46, rz: 0.16, opacity: 0.28, tone: 0.38 },
+  { a: 2.46, b: 2.22, rx: 1.05, ry: -0.62, rz: 0.52, opacity: 0.26, tone: 0.55 },
+  { a: 3.08, b: 2.42, rx: -0.34, ry: 0.82, rz: -0.44, opacity: 0.24, tone: 0.15 },
+];
+
 const NODE_SPECS: readonly OrbitNodeSpec[] = [
-  // 3 larger luminous lime-green anchor nodes (asymmetric depth framing)
+  // 3 larger luminous lime-green anchor nodes with glass shells, bars and badges
   {
     id: 0,
     kind: 'lime',
-    radius: 0.148,
-    orbitA: 2.38,
-    orbitB: 1.98,
-    tiltX: 0.34,
-    tiltY: 0.12,
-    tiltZ: -0.22,
+    radius: 0.215,
+    orbitIndex: 0,
+    angleOffset: 0.62,
     speed: 0.14,
-    phase: 0.62,
     bobAmp: 0.12,
     bobFreq: 0.72,
     hasSoundWaves: true,
     hasPulseRing: true,
+    badge: 'user',
   },
   {
     id: 1,
     kind: 'lime',
-    radius: 0.126,
-    orbitA: 2.52,
-    orbitB: 2.08,
-    tiltX: -0.46,
-    tiltY: -0.28,
-    tiltZ: 0.31,
+    radius: 0.185,
+    orbitIndex: 1,
+    angleOffset: 2.72,
     speed: -0.11,
-    phase: 2.72,
     bobAmp: 0.15,
     bobFreq: 0.64,
     hasPulseRing: true,
@@ -77,121 +90,73 @@ const NODE_SPECS: readonly OrbitNodeSpec[] = [
   {
     id: 2,
     kind: 'lime',
-    radius: 0.112,
-    orbitA: 2.24,
-    orbitB: 1.92,
-    tiltX: 0.62,
-    tiltY: 0.44,
-    tiltZ: 0.18,
+    radius: 0.16,
+    orbitIndex: 2,
+    angleOffset: 4.65,
     speed: 0.125,
-    phase: 4.65,
     bobAmp: 0.1,
     bobFreq: 0.81,
     hasSoundWaves: true,
     hasPulseRing: true,
+    badge: 'group',
   },
-  // 5 electric-cyan mid/small translucent nodes
+  // 3 electric-cyan translucent nodes with bright cores
   {
     id: 3,
     kind: 'cyan',
-    radius: 0.095,
-    orbitA: 2.05,
-    orbitB: 1.82,
-    tiltX: -0.28,
-    tiltY: 0.58,
-    tiltZ: -0.35,
-    speed: 0.18,
-    phase: 1.48,
+    radius: 0.155,
+    orbitIndex: 3,
+    angleOffset: 1.5,
+    speed: 0.16,
     bobAmp: 0.09,
     bobFreq: 0.9,
     hasPulseRing: true,
+    badge: 'audio',
   },
   {
     id: 4,
     kind: 'cyan',
-    radius: 0.088,
-    orbitA: 2.68,
-    orbitB: 2.18,
-    tiltX: 0.48,
-    tiltY: -0.38,
-    tiltZ: 0.24,
-    speed: -0.135,
-    phase: 3.62,
+    radius: 0.138,
+    orbitIndex: 4,
+    angleOffset: 3.62,
+    speed: -0.12,
     bobAmp: 0.11,
     bobFreq: 0.78,
+    hasPulseRing: true,
   },
   {
     id: 5,
     kind: 'cyan',
-    radius: 0.082,
-    orbitA: 2.32,
-    orbitB: 1.9,
-    tiltX: -0.68,
-    tiltY: 0.22,
-    tiltZ: -0.18,
-    speed: 0.16,
-    phase: 5.52,
+    radius: 0.128,
+    orbitIndex: 2,
+    angleOffset: 5.5,
+    speed: 0.14,
     bobAmp: 0.08,
     bobFreq: 0.95,
+    hasSoundWaves: true,
     hasPulseRing: true,
   },
+  // 2 subtle micro peripheral relay indicators
   {
     id: 6,
-    kind: 'cyan',
-    radius: 0.072,
-    orbitA: 2.84,
-    orbitB: 2.26,
-    tiltX: 0.24,
-    tiltY: 0.68,
-    tiltZ: -0.44,
+    kind: 'micro',
+    radius: 0.075,
+    orbitIndex: 1,
+    angleOffset: 0.15,
     speed: -0.1,
-    phase: 0.15,
     bobAmp: 0.13,
     bobFreq: 0.58,
   },
-  // 2 subtle micro peripheral user/relay indicators
   {
     id: 7,
     kind: 'micro',
-    radius: 0.052,
-    orbitA: 2.95,
-    orbitB: 2.35,
-    tiltX: -0.36,
-    tiltY: -0.52,
-    tiltZ: 0.42,
-    speed: 0.19,
-    phase: 2.08,
-    bobAmp: 0.08,
-    bobFreq: 1.05,
-  },
-  {
-    id: 8,
-    kind: 'micro',
-    radius: 0.048,
-    orbitA: 2.74,
-    orbitB: 2.22,
-    tiltX: 0.55,
-    tiltY: 0.18,
-    tiltZ: 0.51,
-    speed: -0.17,
-    phase: 4.18,
+    radius: 0.068,
+    orbitIndex: 4,
+    angleOffset: 2.08,
+    speed: 0.15,
     bobAmp: 0.09,
     bobFreq: 0.88,
   },
-];
-
-const ORBIT_PATHS: readonly {
-  a: number;
-  b: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  opacity: number;
-  tone: number; // 0 = cyan, 1 = lime
-}[] = [
-  { a: 2.36, b: 1.98, rx: 0.42, ry: 0.18, rz: -0.24, opacity: 0.36, tone: 0.2 },
-  { a: 2.66, b: 2.14, rx: -0.54, ry: -0.26, rz: 0.36, opacity: 0.28, tone: 0.72 },
-  { a: 2.92, b: 2.34, rx: 0.78, ry: 0.46, rz: 0.16, opacity: 0.22, tone: 0.38 },
 ];
 
 const LINKS: readonly NetworkLink[] = [
@@ -208,9 +173,9 @@ const LINKS: readonly NetworkLink[] = [
   { from: 1, to: 4, colorKind: 'blend' },
   { from: 1, to: 7, colorKind: 'cyan' },
   { from: 2, to: 5, colorKind: 'blend' },
-  { from: 2, to: 8, colorKind: 'cyan' },
+  { from: 2, to: 6, colorKind: 'cyan' },
   { from: 3, to: 4, colorKind: 'cyan' },
-  { from: 5, to: 6, colorKind: 'cyan' },
+  { from: 5, to: 7, colorKind: 'cyan' },
 ];
 
 function createSoftHaloTexture(): THREE.CanvasTexture {
@@ -233,18 +198,74 @@ function createSoftHaloTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Small understated communication icon badge (user / audio / group). */
+function createBadgeTexture(kind: 'user' | 'audio' | 'group'): THREE.CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.arc(32, 32, 25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(32, 32, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    if (kind === 'user') {
+      ctx.beginPath();
+      ctx.arc(32, 26, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(32, 48, 13, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (kind === 'audio') {
+      for (let i = -2; i <= 2; i++) {
+        const h = 10 + (2 - Math.abs(i)) * 6;
+        ctx.fillRect(32 + i * 7 - 2, 32 - h / 2, 4, h);
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(32, 25, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(19, 31, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(45, 31, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(32, 46, 11, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Pure Three.js orbital communication network surrounding the central glass core.
- * Strictly zero per-frame geometry/material/vector allocations: all dynamic links
- * and travelling data packets update pre-allocated typed buffers and scratch objects.
+ * Five elliptical orbits carry eight glass-bubble nodes (bright cores, halos, waveform
+ * bars, icon badges). Strictly zero per-frame allocations: all dynamic links, bars and
+ * packets update pre-allocated buffers and scratch objects.
  */
 export class NetworkNodes {
   public readonly group = new THREE.Group();
   private readonly orbitPathsGroup = new THREE.Group();
   private readonly nodes: OrbitNodeState[] = [];
   private readonly haloTex: THREE.CanvasTexture;
+  private readonly badgeTextures = new Map<string, THREE.CanvasTexture>();
   private readonly glassMats: THREE.ShaderMaterial[] = [];
   private readonly orbitPathMats: THREE.ShaderMaterial[] = [];
+  private barLimeMat!: THREE.MeshBasicMaterial;
+  private barCyanMat!: THREE.MeshBasicMaterial;
 
   private readonly linkPositions: Float32Array;
   private readonly linkColors: Float32Array;
@@ -258,7 +279,7 @@ export class NetworkNodes {
   private readonly palette: NetworkNodePalette;
 
   // Reusable scratch math objects (zero GC churn inside update loop)
-  private readonly _euler = new THREE.Euler();
+  private readonly _pathEuler = new THREE.Euler();
   private readonly _dir = new THREE.Vector3();
   private readonly _pA = new THREE.Vector3();
   private readonly _pB = new THREE.Vector3();
@@ -384,7 +405,7 @@ export class NetworkNodes {
             vec3 limeCol = mix(uDarkLime, uLightLime, uThemeMix);
             vec3 cyanCol = mix(uDarkCyan, uLightCyan, uThemeMix);
             vec3 col = mix(cyanCol, limeCol, clamp(uTone + 0.25 * sin(vT * 6.2831853 + uPhase), 0.0, 1.0));
-            gl_FragColor = vec4(col, uOpacity * pulse);
+            gl_FragColor = vec4(col, uOpacity * pulse * mix(1.0, 1.2, uThemeMix));
           }
         `,
       });
@@ -396,18 +417,29 @@ export class NetworkNodes {
     });
   }
 
+  private getBadgeTexture(kind: 'user' | 'audio' | 'group'): THREE.CanvasTexture {
+    let tex = this.badgeTextures.get(kind);
+    if (!tex) {
+      tex = createBadgeTexture(kind);
+      this.badgeTextures.set(kind, tex);
+    }
+    return tex;
+  }
+
   private buildNodes(initialThemeMix: number): void {
     const isDark = initialThemeMix < 0.5;
+    const additive = isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
     const glassGeo = new THREE.SphereGeometry(1, 32, 32);
-    const coreGeo = new THREE.SphereGeometry(0.42, 20, 20);
+    const coreGeo = new THREE.SphereGeometry(1, 20, 20);
     const pulseGeo = new THREE.RingGeometry(1.18, 1.25, 48);
     const arcGeo = new THREE.TorusGeometry(1.55, 0.025, 6, 32, Math.PI * 0.55);
+    const barGeo = new THREE.BoxGeometry(1, 1, 1);
 
     const makeGlassMaterial = (darkCol: THREE.Color, lightCol: THREE.Color, rimPow: number) =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
+        blending: additive,
         uniforms: {
           uThemeMix: { value: initialThemeMix },
           uDarkCol: { value: darkCol.clone() },
@@ -435,8 +467,16 @@ export class NetworkNodes {
             float ndotv = clamp(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0, 1.0);
             float fresnel = pow(1.0 - ndotv, uRimPow);
             float spec = pow(max(0.0, dot(normalize(vNormal), normalize(vec3(-0.45, 0.65, 0.6)))), 18.0);
-            vec3 col = mix(uDarkCol, uLightCol, uThemeMix) + vec3(spec * 0.65);
-            float alpha = mix(0.24, 0.16, uThemeMix) + fresnel * 0.78 + spec * 0.45;
+            float innerRim = pow(1.0 - ndotv, 6.0);
+            vec3 tint = mix(uDarkCol, uLightCol, uThemeMix);
+            // Dark mode: additive luminous shell. Light mode: smoked dark glass chip with bright rim.
+            vec3 darkCol = tint * (0.9 + innerRim * 0.8) + vec3(spec * 0.9);
+            float edge = clamp(fresnel + innerRim * 0.45 + spec * 0.85, 0.0, 1.0);
+            vec3 lightCol = mix(vec3(0.035, 0.11, 0.16), tint * (1.05 + innerRim * 0.7) + vec3(spec * 0.8), edge);
+            float darkAlpha = 0.22 + fresnel * 0.86 + innerRim * 0.4 + spec * 0.62;
+            float lightAlpha = mix(0.84, 1.0, edge);
+            vec3 col = mix(darkCol, lightCol, uThemeMix);
+            float alpha = mix(darkAlpha, lightAlpha, uThemeMix);
             gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
           }
         `,
@@ -446,6 +486,21 @@ export class NetworkNodes {
     const cyanGlassMat = makeGlassMaterial(this.palette.darkCyan, this.palette.lightCyan, 2.1);
     const microGlassMat = makeGlassMaterial(this._white, this.palette.lightCyan, 2.2);
     this.glassMats.push(limeGlassMat, cyanGlassMat, microGlassMat);
+
+    this.barLimeMat = new THREE.MeshBasicMaterial({
+      color: this.palette.darkLime.clone(),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: additive,
+    });
+    this.barCyanMat = new THREE.MeshBasicMaterial({
+      color: this.palette.darkCyan.clone(),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: additive,
+    });
 
     NODE_SPECS.forEach((spec) => {
       const group = new THREE.Group();
@@ -466,26 +521,43 @@ export class NetworkNodes {
           ? this.palette.darkCyan
           : this._white;
 
+      // Bright inner core inside a larger translucent glass shell
       const coreMat = new THREE.MeshBasicMaterial({
         color: initColor.clone(),
         toneMapped: false,
+        transparent: true,
+        depthWrite: false,
       });
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.scale.setScalar(spec.radius);
+      coreMesh.scale.setScalar(spec.radius * 0.36);
+      // Draw after the glass shell so the bright core stays visible inside the smoked glass
+      coreMesh.renderOrder = 3;
 
-      // Soft radial halo sprite around each node (refined optical glow, never blown out)
+      // Soft radial halo sprite around each node (understated optical glow)
       const haloMat = new THREE.SpriteMaterial({
         map: this.haloTex,
         color: initColor.clone(),
         transparent: true,
-        opacity: spec.kind === 'lime' ? 0.44 : spec.kind === 'cyan' ? 0.38 : 0.28,
+        opacity: spec.kind === 'lime' ? 0.42 : spec.kind === 'cyan' ? 0.36 : 0.24,
         depthWrite: false,
-        blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
+        blending: additive,
       });
       const haloSprite = new THREE.Sprite(haloMat);
-      haloSprite.scale.setScalar(spec.radius * (spec.kind === 'lime' ? 3.7 : 3.3));
+      haloSprite.scale.setScalar(spec.radius * (spec.kind === 'lime' ? 3.4 : 3.0));
 
-      group.add(haloSprite, glassMesh, coreMesh);
+      // Wide outer ambient glow behind the node
+      const haloMat2 = new THREE.SpriteMaterial({
+        map: this.haloTex,
+        color: initColor.clone(),
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        blending: additive,
+      });
+      const haloSprite2 = new THREE.Sprite(haloMat2);
+      haloSprite2.scale.setScalar(spec.radius * (spec.kind === 'micro' ? 4.6 : 5.6));
+
+      group.add(haloSprite2, haloSprite, glassMesh, coreMesh);
 
       let ringMesh: THREE.Mesh | undefined;
       let ringMat: THREE.MeshBasicMaterial | undefined;
@@ -496,7 +568,7 @@ export class NetworkNodes {
           opacity: 0.42,
           side: THREE.DoubleSide,
           depthWrite: false,
-          blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
+          blending: additive,
         });
         ringMesh = new THREE.Mesh(pulseGeo, ringMat);
         ringMesh.scale.setScalar(spec.radius);
@@ -512,25 +584,60 @@ export class NetworkNodes {
             transparent: true,
             opacity: 0.35,
             depthWrite: false,
-            blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
+            blending: additive,
           });
           const mesh = new THREE.Mesh(arcGeo, mat);
           mesh.rotation.z = -Math.PI * 0.27;
-          mesh.scale.setScalar(spec.radius * (1.2 + a * 0.36));
+          mesh.scale.setScalar(spec.radius * (1.15 + a * 0.34));
           group.add(mesh);
           waveArcs.push({ mesh, mat, offset: a * 0.48 });
         }
+      }
+
+      // Small equalizer-style waveform bars below audio nodes
+      let bars: { mesh: THREE.Mesh; seed: number }[] | undefined;
+      if (spec.hasSoundWaves) {
+        bars = [];
+        const barMat = spec.kind === 'lime' ? this.barLimeMat : this.barCyanMat;
+        for (let b = 0; b < 5; b++) {
+          const mesh = new THREE.Mesh(barGeo, barMat);
+          mesh.position.set((b - 2) * spec.radius * 0.24, -spec.radius * 1.5, 0);
+          mesh.scale.set(spec.radius * 0.075, spec.radius * 0.28, spec.radius * 0.075);
+          group.add(mesh);
+          bars.push({ mesh, seed: b * 1.7 + spec.id });
+        }
+      }
+
+      // Understated communication icon badge
+      let badgeMat: THREE.SpriteMaterial | undefined;
+      if (spec.badge) {
+        badgeMat = new THREE.SpriteMaterial({
+          map: this.getBadgeTexture(spec.badge),
+          color: initColor.clone(),
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false,
+          blending: additive,
+        });
+        const badge = new THREE.Sprite(badgeMat);
+        badge.position.set(spec.radius * 1.45, spec.radius * 1.35, 0);
+        badge.scale.setScalar(spec.radius * 1.15);
+        group.add(badge);
       }
 
       this.group.add(group);
       this.nodes.push({
         spec,
         group,
+        coreMesh,
         coreMat,
         haloMat,
+        haloMat2,
         ringMesh,
         ringMat,
         waveArcs,
+        bars,
+        badgeMat,
         pos: new THREE.Vector3(),
       });
     });
@@ -546,9 +653,15 @@ export class NetworkNodes {
       m.blending = blending;
       m.needsUpdate = true;
     });
+    this.barLimeMat.blending = blending;
+    this.barLimeMat.needsUpdate = true;
+    this.barCyanMat.blending = blending;
+    this.barCyanMat.needsUpdate = true;
     this.nodes.forEach((n) => {
       n.haloMat.blending = blending;
       n.haloMat.needsUpdate = true;
+      n.haloMat2.blending = blending;
+      n.haloMat2.needsUpdate = true;
       if (n.ringMat) {
         n.ringMat.blending = blending;
         n.ringMat.needsUpdate = true;
@@ -559,12 +672,40 @@ export class NetworkNodes {
           w.mat.needsUpdate = true;
         });
       }
+      if (n.badgeMat) {
+        n.badgeMat.blending = blending;
+        const tint =
+          n.spec.kind === 'lime'
+            ? isDark
+              ? this.palette.darkLime
+              : this.palette.lightLime
+            : n.spec.kind === 'cyan'
+            ? isDark
+              ? this.palette.darkCyan
+              : this.palette.lightCyan
+            : this._white;
+        n.badgeMat.color.copy(tint);
+        n.badgeMat.needsUpdate = true;
+      }
     });
     this.linkMat.blending = blending;
-    this.linkMat.opacity = isDark ? 0.34 : 0.26;
+    this.linkMat.opacity = isDark ? 0.34 : 0.5;
     this.linkMat.needsUpdate = true;
     this.packetMat.blending = blending;
     this.packetMat.needsUpdate = true;
+  }
+
+  /** Same path formula as the rendered orbit lines, so nodes sit exactly on their orbit. */
+  private orbitPoint(pathIdx: number, angle: number, out: THREE.Vector3): void {
+    const path = ORBIT_PATHS[pathIdx];
+    const wobble = 1 + Math.sin(angle * 3 + pathIdx * 1.3) * 0.028;
+    out.set(
+      Math.cos(angle) * path.a * wobble,
+      Math.sin(angle * 2 + pathIdx) * 0.14,
+      Math.sin(angle) * path.b * wobble
+    );
+    this._pathEuler.set(path.rx, path.ry, path.rz);
+    out.applyEuler(this._pathEuler);
   }
 
   /** Called once per frame; allocates zero objects. */
@@ -585,41 +726,44 @@ export class NetworkNodes {
       m.uniforms.uThemeMix.value = themeMix;
     });
 
+    this.barLimeMat.color.copy(this._lime);
+    this.barCyanMat.color.copy(this._cyan);
+
     // Update orbital node positions and pulse states
     this.nodes.forEach((n, idx) => {
       const s = n.spec;
-      const angle = t * s.speed + s.phase;
-      this._pos.set(
-        Math.cos(angle) * s.orbitA,
-        Math.sin(t * s.bobFreq + s.phase) * s.bobAmp,
-        Math.sin(angle) * s.orbitB
-      );
-      this._euler.set(s.tiltX, s.tiltY, s.tiltZ);
-      this._pos.applyEuler(this._euler);
+      const angle = t * s.speed + s.angleOffset;
+      this.orbitPoint(s.orbitIndex, angle, this._pos);
+      this._pos.y += Math.sin(t * s.bobFreq + s.angleOffset) * s.bobAmp;
       n.group.position.copy(this._pos);
       n.pos.copy(this._pos);
 
       const breathe = 1 + Math.sin(t * 2.1 + idx * 1.15) * (s.kind === 'lime' ? 0.14 : 0.08);
+      // Inner core gently pulses inside the glass shell
+      const corePulse = 0.34 + 0.022 * Math.sin(t * 2.2 + idx * 1.3);
       if (s.kind === 'lime') {
-        n.coreMat.color.copy(this._lime).multiplyScalar(themeMix < 0.5 ? 1.12 : 1.0);
+        n.coreMat.color.copy(this._lime).multiplyScalar(themeMix < 0.5 ? 1.3 : 1.12);
         n.haloMat.color.copy(this._lime);
-        n.haloMat.opacity = (0.38 + Math.sin(t * 1.9 + idx) * 0.08) * reveal * (themeMix < 0.5 ? 1 : 0.45);
+        n.haloMat.opacity = (0.36 + Math.sin(t * 1.9 + idx) * 0.07) * reveal * (themeMix < 0.5 ? 1 : 0.85);
       } else if (s.kind === 'cyan') {
-        n.coreMat.color.copy(this._cyan).multiplyScalar(themeMix < 0.5 ? 1.08 : 1.0);
+        n.coreMat.color.copy(this._cyan).multiplyScalar(themeMix < 0.5 ? 1.22 : 1.08);
         n.haloMat.color.copy(this._cyan);
-        n.haloMat.opacity = (0.32 + Math.sin(t * 1.6 + idx) * 0.07) * reveal * (themeMix < 0.5 ? 1 : 0.45);
+        n.haloMat.opacity = (0.3 + Math.sin(t * 1.6 + idx) * 0.06) * reveal * (themeMix < 0.5 ? 1 : 0.85);
       } else {
         n.coreMat.color.copy(this._white).lerp(this._cyan, 0.35 + themeMix * 0.45);
         n.haloMat.color.copy(this._cyan);
-        n.haloMat.opacity = 0.24 * reveal * (themeMix < 0.5 ? 1 : 0.4);
+        n.haloMat.opacity = 0.2 * reveal * (themeMix < 0.5 ? 1 : 0.7);
       }
+      n.haloMat2.color.copy(s.kind === 'lime' ? this._lime : this._cyan);
+      n.haloMat2.opacity = (s.kind === 'micro' ? 0.09 : 0.13) * reveal * (themeMix < 0.5 ? 1 : 0.75);
+      n.coreMesh.scale.setScalar(s.radius * corePulse);
 
       if (n.ringMesh && n.ringMat) {
         const pulse = (t * 0.52 + idx * 0.37) % 1;
         n.ringMesh.quaternion.copy(cameraQuat);
         n.ringMesh.scale.setScalar(s.radius * (0.95 + pulse * 1.15) * breathe);
         n.ringMat.color.copy(this._lime);
-        n.ringMat.opacity = (1 - pulse) * 0.5 * reveal * (themeMix < 0.5 ? 1 : 0.65);
+        n.ringMat.opacity = (1 - pulse) * 0.46 * reveal * (themeMix < 0.5 ? 1 : 0.92);
       }
 
       if (n.waveArcs) {
@@ -627,17 +771,31 @@ export class NetworkNodes {
           const p = (t * 0.55 + w.offset + idx * 0.25) % 1;
           w.mesh.quaternion.copy(cameraQuat);
           w.mesh.rotateZ(-0.42 + idx * 0.2);
-          w.mesh.scale.setScalar(s.radius * (1.15 + p * 1.05));
+          w.mesh.scale.setScalar(s.radius * (1.12 + p * 1.0));
           w.mat.color.copy(this._cyan);
-          w.mat.opacity = Math.sin(p * Math.PI) * 0.44 * reveal * (themeMix < 0.5 ? 1 : 0.6);
+          w.mat.opacity = Math.sin(p * Math.PI) * 0.42 * reveal * (themeMix < 0.5 ? 1 : 0.9);
         });
+      }
+
+      if (n.bars) {
+        for (let b = 0; b < n.bars.length; b++) {
+          const bar = n.bars[b];
+          const level = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(t * 2.4 + bar.seed * 1.3));
+          const barH = s.radius * 0.42 * level;
+          bar.mesh.scale.y = barH;
+          bar.mesh.position.y = -s.radius * 1.5 + barH * 0.5;
+        }
+      }
+
+      if (n.badgeMat) {
+        n.badgeMat.opacity = (0.48 + Math.sin(t * 1.25 + idx * 1.4) * 0.1) * reveal * (themeMix < 0.5 ? 1 : 1.35);
       }
     });
 
     // Update dynamic line segments & instanced signal packets in-place
-    this.packetMat.color.copy(this._lime).lerp(this._white, 0.35);
+    this.packetMat.color.copy(this._lime).lerp(this._white, themeMix < 0.5 ? 0.35 : 0.12);
     this.packetMat.opacity = 0.9 * reveal;
-    this.linkMat.opacity = (themeMix < 0.5 ? 0.3 : 0.22) * reveal;
+    this.linkMat.opacity = (themeMix < 0.5 ? 0.3 : 0.46) * reveal;
 
     for (let i = 0; i < LINKS.length; i++) {
       const link = LINKS[i];
@@ -683,7 +841,7 @@ export class NetworkNodes {
         this.linkColors[vi + 5] = this._cyan.b * 0.72;
       }
 
-      // Travelling data packet along link (curved subtle arc offset via midpoint)
+      // Travelling data packet along link
       const u = (t * (0.28 + (i % 3) * 0.06) + i * 0.17) % 1;
       const inv = 1 - u;
       this._mid.copy(this._pA).add(this._pB).multiplyScalar(0.5);
@@ -706,8 +864,12 @@ export class NetworkNodes {
 
   public dispose(): void {
     this.haloTex.dispose();
+    this.badgeTextures.forEach((tex) => tex.dispose());
+    this.badgeTextures.clear();
     this.orbitPathMats.forEach((m) => m.dispose());
     this.glassMats.forEach((m) => m.dispose());
+    this.barLimeMat.dispose();
+    this.barCyanMat.dispose();
     this.linkGeo.dispose();
     this.linkMat.dispose();
     this.packetInstanced.geometry.dispose();

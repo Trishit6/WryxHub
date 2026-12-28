@@ -11,7 +11,9 @@ Three independent layers:
 - **Supabase** — optional live backend. Enabled by `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`. Only mounts when Clerk is also configured, because the live backend needs a Clerk JWT.
 - **Clerk** — optional auth. Enabled by `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts are used.
 
-Trust `package.json`, `src/`, `supabase/`, `AGENTS.md`, and `docs/SUPABASE_MIGRATION.md` as the current source of truth.
+The live backend is Supabase. Trust `package.json`, `src/`, `supabase/`, `AGENTS.md`, and `docs/SUPABASE_MIGRATION.md` as the current source of truth.
+
+`AGENTS.md` and `knowledge.md` are the current short guides.
 
 Root folders **not** part of the root build/typecheck:
 
@@ -63,7 +65,7 @@ src/
   devzone/wryxos/       TypeScript desktop OS
   devzone/wryxstudio/   WryxStudio layer (public/wryxstudio.wasm)
   index.css             Tailwind tokens and clay-* utilities
-shared/                 pure rules shared with Edge Functions (mirrored in superseded copies under supabase/functions/_shared/)
+shared/                 pure rules shared with Edge Functions (also mirrored in supabase/functions/_shared/; the copies have drifted, so update both)
 supabase/
   migrations/           schema + RLS/storage/realtime (73 tables) + streams schema
   functions/api/        one router Edge Function; modules in core/
@@ -80,13 +82,14 @@ nginx.conf, vercel.json static deploy config
 - URLs are the source of truth. `src/routes/paths.ts` maps screens to paths (`/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/streams`, `/streams/setup`, `/music`, `/dev-zone`, `/design-zone`, `/settings`, `/call`, `/call/direct`, `/zones/<slug>`, `/streams/live/<externalId>`, `/streams/<replayId>`, `/admin/*`).
 - `src/main.tsx` has one `WorkspaceRoute` catch-all so the workspace never remounts. `src/App.tsx` syncs `activeScreen` from the pathname in an effect via `resolveRoute`. Switch screens by navigating with `screenPath` / `zonePath`, never by setting `activeScreen` alone.
 - Public guest pages from `src/pages/guest/*` render under `GuestLayout` (`/`, `/manifesto`, `/arsenal`, `/signal`). Auth pages: `/login`, `/signup`, `/admin/login`. Legacy `/app` redirects.
+- Seasonal layer + welcome intro are isolated under `src/components/guest/seasonal/` and `src/components/guest/welcome/`, mounted only on `/` from `GuestLayout`. The welcome overlay (loading screen + scroll-driven story) pauses Lenis, locks page scroll, and reveals the unchanged landing page on finish; `?welcome=off` skips it and `?season=christmas|newyear|winter|off` previews seasonal modes.
 - `/zones/<slug>` opens `dashboard`, unless the zone is `dev` (`id` or name) → `dev-zone`, or `design` → `design-zone`. A zone with `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`), not `/zones/study/<tab>`.
 - Adding a screen: extend `WorkspaceScreen` in `src/types.ts` → update `PAGE_PATHS`, `PATH_TO_SCREEN`, `screenPath` in `src/routes/paths.ts` (admin screens also need `ADMIN_PATHS`) → create `src/views/XView.tsx` → lazy import + render branch in `src/App.tsx` → nav in `src/components/LeftSidebar.tsx` (or `AdminLeftSidebar.tsx`).
 - Views are `React.lazy` in `App.tsx` and wrapped in `ScreenErrorBoundary`. The shell locks viewport height; individual panes scroll.
 
 ## Supabase backend
 
-- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`. Modules are registered in `index.ts`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `admin`, `study`, `files`, `workspace`, `emails`, `streams`. It uses the service-role client server-side; clients never choose their own user id and never hold service keys.
+- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`. Modules are registered in `index.ts`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `admin`, `study`, `files`, `workspace`, `emails`, `streams` (plus `b2` at root level). It uses the service-role client server-side; clients never choose their own user id and never hold service keys.
 - Clients have SELECT-only RLS; all writes go through the `api` function. RLS helpers in the migration: `app_clerk_sub`, `app_user_id`, crew/party membership, `app_call_participates`. RLS expects Clerk session tokens with `role: "authenticated"` and `sub` = Clerk user id.
 - 73 normalized tables, UUID primary keys, snake_case columns mapped to camelCase fields via `supabase/functions/_shared/schemaMap.ts`. Cross-record references stay text natural keys (no FK constraints), resolved through `entity_registry`.
 - `src/lib/backend.ts` defines the UI↔backend bridge (`BackendActions`) plus a no-op fallback. `src/lib/backendSupabase.tsx` implements it (`SupabaseBackendProviders`), wraps errors in a boundary that falls back to the local demo, and logs failures via `fire()`. Backend data overrides demo state when present (`backendInbox ?? state.inbox`).

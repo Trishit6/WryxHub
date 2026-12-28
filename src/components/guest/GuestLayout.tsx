@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -14,6 +14,8 @@ import { useTheme } from '../../hooks/useTheme';
 import { useLenisScroll, sceneStore, type MotionSpeedMode, type WorkstationConfigId } from '../../three';
 import { ClayCursor, PerfOverlay, RouteTransitionWipe } from './ClayMotion';
 import { CosmicEnvironment } from './CosmicEnvironment';
+import { SeasonalEffects } from './seasonal/SeasonalEffects';
+import { WelcomeExperience } from './welcome/WelcomeExperience';
 import { GUEST_NAV_ITEMS, Navbar } from './hero/Navbar';
 
 export interface GuestOutletContext {
@@ -41,6 +43,14 @@ export function GuestLayout() {
   const { pathname } = useLocation();
   const { isDark, setTheme } = useTheme();
   const { isSignedIn, signOut } = useAuth();
+  const [welcomeDone, setWelcomeDone] = useState(() => {
+    // Show the welcome intro only when the visitor lands on `/` directly.
+    // `?welcome=off` skips it for quick previews.
+    if (pathname !== '/') return true;
+    if (typeof window === 'undefined') return true;
+    const override = new URLSearchParams(window.location.search).get('welcome');
+    return override === '0' || override === 'off';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sceneConfig, setSceneConfig] = useState<WorkstationConfigId>(
     () => ROUTE_TO_CONFIG[pathname] ?? 'studio'
@@ -57,7 +67,13 @@ export function GuestLayout() {
     setMobileMenuOpen(false);
     const mapped = ROUTE_TO_CONFIG[pathname];
     if (mapped) setSceneConfig(mapped);
+    if (pathname !== '/') setWelcomeDone(true);
   }, [pathname]);
+
+  const [landingSeasonalReady, setLandingSeasonalReady] = useState(welcomeDone);
+
+  const handleWelcomeFinish = useCallback(() => setWelcomeDone(true), []);
+  const handleWelcomeExitStart = useCallback(() => setLandingSeasonalReady(true), []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -95,6 +111,16 @@ export function GuestLayout() {
           configId={sceneConfig}
           motionSpeed={motionSpeed}
         />
+
+        {/* Welcome intro overlay, landing page only. The seasonal layer
+            mounts under it once the intro finishes. */}
+        {isLaunchpad && !welcomeDone && (
+          <WelcomeExperience
+            onFinish={handleWelcomeFinish}
+            onExitStart={handleWelcomeExitStart}
+          />
+        )}
+        {isLaunchpad && (welcomeDone || landingSeasonalReady) && <SeasonalEffects />}
 
         {/* Compact centered floating capsule navbar */}
         <Navbar

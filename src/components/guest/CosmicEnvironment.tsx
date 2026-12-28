@@ -94,7 +94,7 @@ export function CosmicEnvironment({
         className="absolute inset-0 dark:hidden"
         style={{
           background:
-            'radial-gradient(ellipse 68% 54% at 72% 40%, rgba(2, 132, 199, 0.06) 0%, transparent 70%), radial-gradient(ellipse 46% 42% at 82% 22%, rgba(101, 163, 13, 0.05) 0%, transparent 70%), #F5F5F0',
+            'radial-gradient(ellipse 68% 54% at 72% 40%, rgba(2, 132, 199, 0.11) 0%, transparent 70%), radial-gradient(ellipse 46% 42% at 82% 22%, rgba(101, 163, 13, 0.09) 0%, transparent 70%), #F5F5F0',
         }}
       />
 

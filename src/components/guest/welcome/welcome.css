@@ -1,0 +1,672 @@
+/* Isolated Welcome intro layer for `/` only. All classes are prefixed
+ * `wryx-welcome-`. The overlay sits above the guest chrome (z-40) and below
+ * the grain (z-60) and custom cursor (z-70); the landing page underneath is
+ * untouched and revealed when the overlay slides away. */
+
+html.wryx-welcome-open,
+html.wryx-welcome-open body {
+  overflow: hidden !important;
+}
+
+.wryx-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      110% 80% at 12% 0%,
+      color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 16%, transparent) 0%,
+      transparent 56%
+    ),
+    radial-gradient(
+      95% 75% at 88% 100%,
+      color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 12%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      70% 55% at 50% 48%,
+      color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 6%, transparent) 0%,
+      transparent 72%
+    );
+  color: var(--ink);
+  transform: translateY(0);
+  transition: transform 840ms cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: transform;
+}
+
+/* Soft technical grid that fades out from the centre. */
+.wryx-welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--line) 55%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 45%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(ellipse 78% 68% at 50% 45%, #000 0%, transparent 76%);
+  opacity: 0.55;
+}
+
+.wryx-welcome.wryx-welcome-exit {
+  transform: translateY(-100%);
+}
+
+/* ---------- Loading screen ---------- */
+
+.wryx-welcome-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 28px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.wryx-welcome-loader-ring {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 42px -14px color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 70%, transparent);
+}
+
+/* Spinning arc lives on a pseudo-element so the brand mark stays upright. */
+.wryx-welcome-loader-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 90%, transparent) 130deg,
+    transparent 250deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: wryx-welcome-spin 2.6s linear infinite;
+}
+
+.wryx-welcome-loader-ring::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--line);
+}
+
+.wryx-welcome-loader-ring .wryx-welcome-brand-mark {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+
+.wryx-welcome-brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-image: var(--clay-bg-lime);
+  box-shadow: var(--clay-shadow-lime);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.wryx-welcome-loader-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.wryx-welcome-loader-bar {
+  width: min(220px, 56vw);
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.wryx-welcome-loader-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--accent-fill),
+    var(--wryx-welcome-accent, #ffd98a)
+  );
+  transform-origin: left center;
+  animation: wryx-welcome-load 1400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wryx-welcome-loader-caption {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+@keyframes wryx-welcome-load {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes wryx-welcome-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Scroll-through story ---------- */
+
+.wryx-welcome-scroll {
+  position: absolute;
+  inset: 0;
+  /* Above the front snow canvas (z-15) so falling flakes never cover text,
+     while the back and front snow still show behind the content. */
+  z-index: 16;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.wryx-welcome-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.wryx-welcome-scroll.is-loading {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.wryx-welcome-scroll:focus-visible {
+  outline: none;
+}
+
+.wryx-welcome-flow {
+  display: flex;
+  flex-direction: column;
+}
+
+.wryx-welcome-section {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 96px 24px 64px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+/* Extra room at the end so the closing greeting stays readable while the
+   reader scrolls to the exit point. */
+.wryx-welcome-season-section {
+  min-height: 118vh;
+  min-height: 118svh;
+  padding-bottom: 72px;
+}
+
+.wryx-welcome-hero-section::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(700px, 92vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 18%, transparent) 0%,
+    transparent 62%
+  );
+}
+
+.wryx-welcome-inner {
+  position: relative;
+  z-index: 1;
+  width: min(920px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.wryx-welcome-hero {
+  max-width: 780px;
+}
+
+.wryx-welcome-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-image: var(--clay-bg-lime);
+  box-shadow: var(--clay-shadow-lime);
+  color: var(--on-accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.wryx-welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--wryx-welcome-accent, var(--accent-text));
+}
+
+.wryx-welcome-eyebrow::before {
+  content: '';
+  width: 20px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.wryx-welcome-title {
+  margin: 0;
+  display: block;
+  font-size: clamp(40px, 6.2vw, 72px);
+  line-height: 1.03;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  max-width: 18ch;
+  text-wrap: balance;
+}
+
+.wryx-welcome-title-line,
+.wryx-welcome-title-accent {
+  display: block;
+}
+
+.wryx-welcome-title-accent {
+  color: var(--wryx-welcome-accent, var(--accent-text));
+}
+
+.wryx-welcome-heading {
+  margin: 0;
+  font-size: clamp(26px, 3.6vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  max-width: 22ch;
+  text-wrap: balance;
+}
+
+.wryx-welcome-lead {
+  margin: 0;
+  max-width: 48ch;
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.wryx-welcome-season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 14px;
+  max-width: 90vw;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+.wryx-welcome-season-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--wryx-welcome-accent, #ffd98a);
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 70%, transparent);
+}
+
+.wryx-welcome-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.wryx-welcome-cue svg {
+  animation: wryx-welcome-cue-bounce 1.9s ease-in-out infinite;
+}
+
+@keyframes wryx-welcome-cue-bounce {
+  0%,
+  100% {
+    transform: translateY(-1px);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+}
+
+/* ---------- Feature cards ---------- */
+
+.wryx-welcome-features-wrap {
+  gap: 18px;
+}
+
+.wryx-welcome-features {
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.wryx-welcome-feature {
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: left;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.wryx-welcome-feature-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.wryx-welcome-feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wryx-welcome-accent, var(--accent-text));
+  background: color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 28%, transparent);
+}
+
+.wryx-welcome-feature-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.wryx-welcome-feature-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.wryx-welcome-feature-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* ---------- Seasonal closing section ---------- */
+
+.wryx-welcome-season {
+  max-width: 740px;
+}
+
+.wryx-welcome-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wryx-welcome-accent, #ffd98a);
+  background: color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 32%, transparent);
+  box-shadow: 0 0 36px -12px color-mix(in srgb, var(--wryx-welcome-accent, #ffd98a) 75%, transparent);
+}
+
+.wryx-welcome-signature {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+}
+
+.wryx-welcome-enter {
+  pointer-events: auto;
+  margin-top: 8px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wryx-welcome-enter svg {
+  transition: transform 160ms var(--ease-ui);
+}
+
+.wryx-welcome-enter:hover svg {
+  transform: translateX(3px);
+}
+
+.wryx-welcome-enter-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ---------- Scroll progress bar ---------- */
+
+.wryx-welcome-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  z-index: 18;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--line) 65%, transparent);
+}
+
+.wryx-welcome-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--accent-fill),
+    var(--wryx-welcome-accent, #ffd98a)
+  );
+  opacity: 0.9;
+  will-change: transform;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 599px) {
+  .wryx-welcome-section {
+    padding: 84px 16px 56px;
+  }
+
+  .wryx-welcome-season-section {
+    padding-bottom: 64px;
+  }
+
+  .wryx-welcome-inner {
+    gap: 12px;
+  }
+
+  .wryx-welcome-features-wrap {
+    gap: 12px;
+  }
+
+  .wryx-welcome-features {
+    gap: 9px;
+  }
+
+  .wryx-welcome-feature {
+    padding: 13px 12px;
+    gap: 5px;
+  }
+
+  .wryx-welcome-feature-top {
+    margin-bottom: 2px;
+  }
+
+  .wryx-welcome-feature-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .wryx-welcome-feature-kicker {
+    font-size: 9px;
+  }
+
+  .wryx-welcome-feature-title {
+    font-size: 14.5px;
+  }
+
+  .wryx-welcome-feature-body {
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .wryx-welcome-season-pill {
+    font-size: 10px;
+    padding: 7px 12px;
+  }
+
+  .wryx-welcome-loader-name {
+    font-size: 22px;
+  }
+
+  .wryx-welcome-emblem {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media (max-width: 359px) {
+  .wryx-welcome-season-pill {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-height: 640px) {
+  .wryx-welcome-section {
+    padding-top: 72px;
+    padding-bottom: 44px;
+  }
+
+  .wryx-welcome-inner {
+    gap: 10px;
+  }
+
+  .wryx-welcome-title {
+    font-size: clamp(32px, 7vh, 52px);
+  }
+
+  .wryx-welcome-cue {
+    margin-top: 6px;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .wryx-welcome {
+    transition: none;
+  }
+
+  .wryx-welcome-loader-ring::before,
+  .wryx-welcome-loader-fill,
+  .wryx-welcome-cue svg {
+    animation: none;
+  }
+
+  .wryx-welcome-loader-fill {
+    transform: none;
+  }
+}

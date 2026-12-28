@@ -128,6 +128,18 @@ export class CosmicEngine {
     sceneStore.updatePointer(nx, ny);
   };
 
+  private readonly onVisibilityChange = (): void => {
+    if (this.isDisposed) return;
+    if (document.visibilityState === 'hidden') {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (this.rafId === null) {
+      this.loop();
+    }
+  };
+
   private readonly onHeroDragEvent = (e: Event): void => {
     const ce = e as CustomEvent<{ dx: number; dy: number }>;
     this.dragRotY += ce.detail.dx * 0.008;
@@ -197,6 +209,7 @@ export class CosmicEngine {
 
     window.addEventListener('pointermove', this.onWindowPointerMove, { passive: true });
     window.addEventListener('wryx:hero-core-drag', this.onHeroDragEvent);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
 
@@ -373,6 +386,7 @@ export class CosmicEngine {
     this.resizeObserver?.disconnect();
     window.removeEventListener('pointermove', this.onWindowPointerMove);
     window.removeEventListener('wryx:hero-core-drag', this.onHeroDragEvent);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
 
     this.backdrop.dispose();
