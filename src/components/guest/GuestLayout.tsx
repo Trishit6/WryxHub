@@ -96,6 +96,7 @@ export function GuestLayout() {
   };
 
   const isLaunchpad = pathname === '/';
+  const isSnowPage = pathname === '/manifesto' || pathname === '/arsenal';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -121,6 +122,7 @@ export function GuestLayout() {
           />
         )}
         {isLaunchpad && (welcomeDone || landingSeasonalReady) && <SeasonalEffects />}
+        {isSnowPage && <SeasonalEffects snowOnly />}
 
         {/* Compact centered floating capsule navbar */}
         <Navbar

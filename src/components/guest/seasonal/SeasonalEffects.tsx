@@ -29,13 +29,15 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * Temporary Winter Wonderland overlay for the public landing page only.
+ * Temporary Winter Wonderland overlay for the public guest pages.
  *
- * Mounted once on `/` inside GuestLayout. Renders nothing outside the
- * configured seasonal dates (unless `?season=` is set for preview) and under
- * reduced motion keeps only the static greeting and unlit string lights.
+ * Mounted on `/` (full seasonal layer) and on `/manifesto` and `/arsenal`
+ * with `snowOnly` (snowfall only). Renders nothing outside the configured
+ * seasonal dates (unless `?season=` is set for preview). Under reduced motion
+ * the landing page keeps only the static greeting and unlit string lights,
+ * while `snowOnly` renders no animation.
  */
-export function SeasonalEffects() {
+export function SeasonalEffects({ snowOnly = false }: { snowOnly?: boolean } = {}) {
   const [mode] = useState<SeasonalMode | null>(() =>
     resolveSeasonMode(new Date(), readSeasonOverride()),
   );
@@ -45,6 +47,10 @@ export function SeasonalEffects() {
   if (!mode) return null;
   const config = SEASONAL_CONFIG[mode];
   const theme = isDark ? 'dark' : 'light';
+
+  if (snowOnly) {
+    return reduced ? null : <SnowfallCanvas mode={mode} theme={theme} />;
+  }
 
   return (
     <>
