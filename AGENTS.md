@@ -1,47 +1,50 @@
 # AGENTS.md
 
-Compact, agent-focused guidance for WryxHub. CLAUDE.md is the long-form guide but is stale in places (e.g. its icon and test-count sections). If any doc conflicts with code/config, trust the executable source.
+Compact, agent-focused guidance for WryxHub. CLAUDE.md is the long-form guide but is stale in places (e.g. icons, tests, Convex). README, ROADMAP docs, knowledge.md, and `.github/copilot-instructions.md` are Convex-era/stale. If any doc conflicts with code/config, trust the executable source.
 
 ## Stack & commands
 
-Single-package Vite 7 + React 19 + TypeScript SPA (pnpm; `pnpm-workspace.yaml` only holds `allowBuilds`). No Convex (removed) — README/ROADMAP/knowledge/.github are Convex-era/stale.
+Single-package Vite 7 + React 19 + TypeScript SPA (pnpm; `pnpm-workspace.yaml` only holds `allowBuilds`). No Convex (removed).
 
 ```bash
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts; put pure-logic tests there — no DOM/Vitest)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test; only globs src/utils/*.test.ts)
 pnpm build        # tsc -b && vite build
+pnpm preview
+pnpm exec tsx --test src/utils/username.test.ts   # single test file
 supabase db push  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
-# WryxBridge companion (separate terminal): cd companion/windows; pnpm install --frozen-lockfile; npx tsc; pnpm start
+# WryxBridge companion (separate terminal): cd companion/windows; pnpm install --frozen-lockfile; pnpm build; pnpm start
 pnpm build:wasm   # Rust/WASM via bash + wasm-pack (not normal UI work)
 pnpm build:studio # same for wryxstudio
 ```
 
 - No lint script; do not invent `pnpm lint`. Verify with `typecheck` + `test`.
+- Pure-logic tests live in `src/utils/*.test.ts` (no DOM/Vitest). Root `pnpm test` also imports `companion/windows/src/*` test targets; `wryxosCompanionSecurity.test.ts` fails with `Cannot find module 'ws'` unless `companion/windows` deps are installed (`cd companion/windows && pnpm install --frozen-lockfile`).
 - `tsc -b` is project-wide + incremental (`node_modules/.tmp`); no single-file check. `tsconfig.app.json` sets `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` — an unused import/parameter fails the build.
 - `@/*` → `src/*` (tsconfig + vite alias).
 - Copy `.env.example` to `.env.local`; never commit `.env.local`/secrets. Only `VITE_*` reaches the browser.
-- **Env gotcha**: Vite loads `.env.development.local` over `.env.local` in dev. Empty `VITE_CLERK_PUBLISHABLE_KEY=` there disables Clerk → Supabase live backend off (silent local-only mode).
-- `.env.local` still carries leftover Convex keys (`VITE_CONVEX_URL` etc.) — ignore them, Convex is gone.
+- **Env gotcha**: a `.env.development.local`, if present, overrides `.env.local` in dev (Vite load order). An empty `VITE_CLERK_PUBLISHABLE_KEY=` there disables Clerk → Supabase live backend off (silent local-only mode).
+- `.env.local` still carries leftover Convex keys (`VITE_CONVEX_URL`, etc.) — ignore them, Convex is gone.
 
 ## What's not part of root build/typecheck
 
-`supabase/`, `study/`, `companion/windows/`, `wryxos/`, `wryxstudio/`, `rust/`, `design/`. Run commands inside those folders (e.g. `companion/windows` has its own lockfile and `start` runs `dist/main.js` → rebuild after editing its `src/`).
+`supabase/`, `study/`, `companion/windows/`, `wryxos/`, `wryxstudio/`, `rust/`, `design/`. Run commands inside those folders (e.g. `companion/windows` has its own lockfile, its `build` runs `tsc` → `dist/`, and `start` runs `dist/main.js` → rebuild after editing its `src/`).
 
 ## Layers
 
 1. **UI/demo state (local-first)** — `src/App.tsx` owns workspace state, seeded from `src/data/mockData.ts`, persisted per account to `localStorage` key `wryxhub_workspace_v6:<accountId>`. No store/query library; mutations via `setState` in `App.tsx`.
-2. **Supabase** (optional live backend) — `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`; only mounts when Clerk is also configured (needs a Clerk JWT).
+2. **Supabase** (optional live backend) — `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`; only mounts when Clerk is also configured (needs a Clerk JWT). Without a Clerk key the app stays local-only even if Supabase env is set.
 3. **Clerk** (optional auth) — `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts.
 
 ## Routing & adding screens
 
-URLs are source of truth. `src/routes/paths.ts` maps screens ↔ paths; `src/main.tsx` has one `WorkspaceRoute` catch-all so the workspace never remounts; `src/App.tsx` syncs `activeScreen` from pathname via `resolveRoute` and switches screens by navigating (`screenPath`/`zonePath`), never by setting `activeScreen` alone.
+URLs are source of truth. `src/main.tsx` owns public guest routes (`/`, `/manifesto`, `/arsenal`, `/signal`), auth routes (`/login`, `/signup`, `/sso-callback`, `/admin/login`), the legacy `/app` redirect, and one `*` catch-all `WorkspaceRoute` so the workspace never remounts. `src/routes/paths.ts` maps screens ↔ paths; `src/App.tsx` syncs `activeScreen` from pathname via `resolveRoute` and switches screens by navigating (`screenPath`/`zonePath`), never by setting `activeScreen` alone.
 
 Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` + `PATH_TO_SCREEN` + `screenPath` in `src/routes/paths.ts` (admin screens also need `ADMIN_PATHS`) → `src/views/XView.tsx` → lazy import + render branch in `src/App.tsx` → nav in `LeftSidebar.tsx` (or `AdminLeftSidebar.tsx`). Views are `React.lazy` in `App.tsx`, wrapped in `ScreenErrorBoundary`.
 
-`/zones/<slug>` opens `dashboard`, unless `dev` → `dev-zone`, `design` → `design-zone`; `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`).
+`/zones/<slug>` opens `dashboard`, unless the zone is `dev` → `dev-zone`, `design` → `design-zone`; `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`). `/crew` and `/parties` both open the party area.
 
 ## Auth
 
@@ -50,32 +53,33 @@ Adding a screen: `WorkspaceScreen` in `src/types.ts` → `PAGE_PATHS` + `PATH_TO
 - Clerk mode: `main.tsx` mounts `ClerkProvider` (+ `SupabaseAuthBridge` + `SupabaseBackendGate` when Supabase configured). `/login`/`/signup` → `src/pages/Login.tsx`; `/admin/login` → `src/components/auth/ClerkSignInForm.tsx`.
 - Local mode: `LocalAuthProvider`; accounts via `/signup` hashed into `wryx-accounts`; session `wryx-session`; legacy `freebuff-*` keys purged; no demo accounts ship; local mode sends no Clerk JWT → Supabase backend off.
 - Admin = Clerk `publicMetadata.role === "admin"` or email in `VITE_ADMIN_EMAILS` (`VITE_CLERK_ADMIN_EMAILS` legacy alias). In local mode the allowlist is the only way — add your email to `.env.local` before creating that account.
-- Route guards: `RequireAuth` in `main.tsx` (workspace needs session; `/admin/*` needs `role === "admin"`).
-- Clerk requires username + phone + 8+ char password; new accounts start as members after email/SMS verification.
+- Route guards: `RequireAuth` in `main.tsx` (workspace needs session; `/admin/*` needs `role === "admin"`). Roles are `"admin" | "user"`; new accounts start as `user`.
+- Clerk requires username + phone + 8+ char password; signup requires email/SMS verification.
 - Password rules: `MIN_PASSWORD_LENGTH = 8`, 0-4 score in `src/utils/passwordStrength.ts`; `PasswordStrengthMeter` renders four-bar signal.
-- Clerk trusts Supabase via third-party auth: Clerk session JWT sent via `accessToken` callback + `realtime.setAuth()` (refreshed every 30s). `supabase/config.toml` `verify_jwt = false`; each Edge Function verifies the Clerk JWT itself (JWKS via `AUTH_THIRD_PARTY_CLERK_DOMAIN`). RLS expects tokens with `role: "authenticated"` and `sub` = Clerk user id. Never trust client-supplied role.
-- Dev self-heal: stale `__clerk_db_jwt` cookie → 401 `dev_browser_unauthenticated`; fetch guard clears cookies + reloads once. Manual fix: clear cookies/localStorage for dev origin.
+- Clerk trusts Supabase via third-party auth: Clerk session JWT sent via `accessToken` callback + `realtime.setAuth()` (refreshed every 30s). `supabase/config.toml` sets `verify_jwt = false`; `supabase/functions/api` verifies the Clerk JWT itself against Clerk JWKS (issuer from `AUTH_THIRD_PARTY_CLERK_DOMAIN`, falling back to `CLERK_JWT_ISSUER_DOMAIN` / `CLERK_FRONTEND_API_URL`; a missing scheme gets `https://`). `jamendo` and `study-files` are public GET functions with no auth. RLS expects tokens with `role: "authenticated"` and `sub` = Clerk user id. Never trust client-supplied role.
+- Dev self-heal: stale `__clerk_db_jwt` cookie → 401 `dev_browser_unauthenticated`; startup/fetch guard clears cookies + reloads once. Manual fix: clear cookies/localStorage for dev origin.
 
 ## Supabase backend
 
 - `supabase/migrations/` — schema + RLS/storage/realtime. Current files: `20261221160906_wryxhub_schema.sql`, `20261221161106_rls_storage_realtime.sql`, `20261222000001_fix_realtime_messages_parties.sql`, `20261222000002_streams_schema.sql`.
-- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; modules in `index.ts` (`*`, `b2` at root level; `core/*` in `core/`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `streams`, `admin`, `study`, `files`, `workspace`, `emails`). Uses service-role client server-side; clients never choose own user id or hold service keys.
-- Clients have SELECT-only RLS; **all writes go through the `api` function**.
-- Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`. `SUPABASE_SERVICE_ROLE_KEY` injected by Supabase.
-- `supabase/functions/jamendo` proxies Jamendo (`JAMENDO_CLIENT_ID`); `supabase/functions/study-files` serves Study file list with signed URLs.
+- `supabase/functions/api` is one Edge Function router: POST `{ fn: "module.action", args }`; `index.ts` imports every module from `core/`: `users`, `friends`, `inbox`, `chat`, `calls`, `signaling`, `voiceChannels`, `watchParty`, `music`, `parties`, `streams`, `admin`, `study`, `files`, `workspace`, `emails`, `b2`. Core modules are Convex-ported handlers written with `query`/`mutation`/`v` from `supabase/functions/_shared/stub.ts` and run against Postgres through the document adapter in `_shared/db.ts` (table/column/index mapping in `_shared/schemaMap.ts`). The router calls `action.handler(ctx, args)` with a service-role ctx after `resolveIdentity`; only `users.checkUsernameAvailable` is allowed unauthenticated (`PUBLIC_ACTIONS`).
+- Clients have SELECT-only RLS; **all writes go through the `api` function**. Never take a user id from args — derive identity from the verified JWT (`ctx.auth`/`resolveCaller`).
+- Optional Upstash Redis read cache in `api/index.ts` (enabled by `UPSTASH_REDIS_REST_URL`/`_TOKEN` or legacy `UPSTASH_REDIS_URL`/`_TOKEN`): caches non-write results 30s keyed by `fn`+args. Write detection is an action-name prefix regex (`isWriteAction`), and server-side write invalidation is a no-op. Mutating actions whose names don't match those prefixes (e.g. `calls.join`, `streams.leaveStream`, `users.claimUsername`) can return cached results for repeated identical calls; keep mutating action names write-prefixed or extend the regex. Reads can stay stale up to 30s after writes when Redis is enabled.
+- Edge Function secrets (`supabase secrets set ...`, never `VITE_*`): `AUTH_THIRD_PARTY_CLERK_DOMAIN`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `JAMENDO_CLIENT_ID`, optional `TURN_*`, `APP_SITE_URL`, optional Upstash vars. `SUPABASE_SERVICE_ROLE_KEY` is injected by Supabase.
+- `supabase/functions/jamendo` proxies Jamendo (`JAMENDO_CLIENT_ID`); `supabase/functions/study-files` serves the Study file list with signed URLs.
 - Storage buckets: `avatars`, `community-images`, `inbox-attachments`, `study-files`; uploads direct to Supabase Storage (15 MB cap).
-- Root `shared/` (partyRules, crewRules, jamendo, participantResolver, signalRetention) is imported by frontend code AND mirrored in `supabase/functions/_shared/` for Edge Functions; the copies have drifted — update both when changing rules (`shared/jamendo.ts` is byte-identical to its mirror).
+- Root `shared/` (`partyRules`, `crewRules`, `jamendo`, `participantResolver`, `signalRetention`) is imported by frontend code AND mirrored in `supabase/functions/_shared/` for Edge Functions. The copies are currently identical — update both when changing rules.
 - `supabase/.temp/` holds CLI local-state (project-ref, pooler URL, versions) — not source. Root `schema.txt`/`schema_backup.txt`/`_old*.sql`/`streams-integration-checklist.ts` are scratch artifacts, not migrations/source (tsconfig only includes `src`).
 
 ## Bridge & Study Zone exception
 
 `src/lib/backend.ts` defines the UI↔backend bridge (`BackendActions`) plus no-op fallback; `src/lib/backendSupabase.tsx` implements it (`SupabaseBackendProviders`), wraps errors in a boundary falling back to local demo, logs failures via `fire()`. Backend data overrides demo state when present (`backendInbox ?? state.inbox`).
 
-Study Zone is the exception: `src/views/StudyZoneView.tsx` calls the HTTP client in `src/api/client.ts` (not the bridge). File list from Supabase `study-files` Edge Function; other routes need `VITE_API_BASE_URL`. `studyAiTutorAvailable = false` (`POST /api/zones/study/ai-tutor` returns 501). Only Study Zone imports this client.
+Study Zone is the exception: `src/views/StudyZoneView.tsx` calls the HTTP client in `src/api/client.ts` (not the bridge). File list comes from the Supabase `study-files` Edge Function; other routes need `VITE_API_BASE_URL`. `studyAiTutorAvailable = false` (`POST /api/zones/study/ai-tutor` returns 501). Only Study Zone imports this client.
 
-## Supabase callers can hang
+## Supabase calls, caching & timeouts
 
-`invokeApi` races every call with a 10s default timeout (`BackendApiError`; override per-call via `options.timeoutMs`); `src/pages/Login.tsx` races `checkUsername`/`registerUser` with 5s timeouts. Add the same guard to any new caller that can hang.
+`invokeApi` (`src/lib/supabase/api.ts`) races every call with a 10s default timeout (`BackendApiError`; override with `options.timeoutMs`) and caps concurrent Edge Function calls at 8 per tab. Only reads passing `{ dedupe: true }` are coalesced in-flight, client-cached 15s, and retried twice with jittered backoff on transient 5xx/network errors; non-dedupe calls invalidate the client cache for their module. `backendSupabase` also wraps calls in `withTimeout(..., 8000)`; `src/pages/Login.tsx` uses 5s timeouts. Add a timeout guard to any new caller that can hang.
 
 ## WebRTC calls
 
@@ -83,7 +87,7 @@ Native browser P2P mesh (2–8 people); one `RTCPeerConnection` per remote parti
 
 ## Streams & Replays
 
-Native WebRTC livestreaming, separate from Party/call signaling. `src/utils/streams.ts` caps rooms at `DEFAULT_MAX_VIEWERS = 20` (recording peer excluded). Migration `20261222000002_streams_schema.sql` owns `stream_rooms`, `stream_viewers`, `stream_signals`, `stream_clips`, `stream_recordings`, `stream_rate_limits`; `supabase/functions/api/core/streams.ts` is the `streams` API module. Realtime/signaling scope is `stream-<external_id>` (room name `wryxhub-stream-<sanitized clientKey>`); never touch Party tables or `call_signals`. `src/lib/webrtc/streamSignaling.ts` retries signaling with delays `[250, 750]` (hangup/media-update non-retryable).
+Native WebRTC livestreaming, separate from Party/call signaling. `src/utils/streams.ts` caps rooms at `DEFAULT_MAX_VIEWERS = 20` (recording peer excluded). Migration `20261222000002_streams_schema.sql` owns `stream_rooms`, `stream_viewers`, `stream_signals`, `stream_clips`, `stream_recordings`, `stream_rate_limits`; `supabase/functions/api/core/streams.ts` is the `streams` API module (called as `streams.createStream`, `streams.joinStream`, etc.). Realtime/signaling scope is `stream-<external_id>` (room name `wryxhub-stream-<sanitized clientKey>`); never touch Party tables or `call_signals`. `src/lib/webrtc/streamSignaling.ts` retries signaling with delays `[250, 750]` (hangup/media-update non-retryable).
 
 Routes: `/streams` → `StreamsLibraryView`, `/streams/setup` → `StreamSetupView`, `/streams/live/<externalId>` → `LiveWatchView`, `/streams/<replayId>` → `ReplayPlayerView`, `/admin/streams` → `AdminStreamsScreen`. Stream engine is `src/hooks/useStream.ts`.
 
@@ -95,7 +99,7 @@ Icons: `src/components/Icon.tsx` renders Lucide SVGs (Material Symbols ligatures
 
 ## Presence
 
-One source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `src/utils/username.ts`, with a 45s staleness gate mirroring the server's `presenceOf`. Dots, labels, online counts, Friends filter read from it — never raw `friend.status`.
+One source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `src/utils/username.ts`, with a 45s staleness gate mirroring the server's `presenceOf` (`supabase/functions/api/core/lib/userHelpers.ts`). Dots, labels, online counts, Friends filter read from it — never raw `friend.status`.
 
 ## Avatars
 
@@ -106,7 +110,7 @@ One source of truth: `resolvePresence` / `isUserOnline` / `presenceLabel` in `sr
 - Workspace state stored per account under `wryxhub_workspace_v6:<accountId>` (accountId = Clerk `user_…` or local email); a new account never loads the previous one's workspace. Older buckets (`wryxhub_workspace_v4`, every `wryxhub_workspace_v5:*`) deleted on load, not migrated. A bad shape sticks — clear that account's key to reset. Blob URLs stripped on save. Helpers: `src/utils/workspaceStorage.ts`.
 - Brand-new account starts from `createFreshState()` in `App.tsx`: own profile, default zone catalog (`ownDefaultZones` in `src/utils/freshWorkspace.ts`), no history. Backend rows keyed by `ownerKey` keep accounts isolated.
 - `src/main.tsx` reloads once on `vite:preloadError` (throttle key `wryxhub:preload-reload-at`) and in dev self-heals a stale Clerk dev-browser token; keep the reload throttles.
-- Vite dev: `Cache-Control: no-store`; watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome); startup unregisters stale service workers and clears `wryxos-cache-*` — keep all of it.
+- Vite dev: `Cache-Control: no-store`; watcher ignores `.tmp-chrome/` and `.tmp-*` (Windows-locked headless Chrome); startup unregisters stale service workers and clears `wryxos-cache-*` — keep all of it. Build plugin in `vite.config.ts` copies `src/assets` to `dist/src/assets` (UI references root-relative `/src/assets/images/...`) and `public/wryxos_web.{js,wasm}`; don't remove it.
 - Deploy is static: `pnpm build` → copy `dist/` to `/var/www/wryxhub` with root `nginx.conf` (SPA fallback `try_files $uri $uri/ /index.html`, `/healthz`, 25m upload limit, immutable `/assets/`); `vercel.json` uses Vite, runs `pnpm build`, outputs `dist`, and rewrites all paths to `/index.html`; set `VITE_*` vars in Vercel project env. Supabase migrations/functions deploy separately.
 - `wryxosSystem.test.ts` intentionally logs `[Lifecycle] boot hook failed` — expected, green.
-- `wryxBridgeLinux.test.ts` imports companion TS validators directly.
+- `wryxBridgeLinux.test.ts` and `wryxosCompanionSecurity.test.ts` import companion TS validators directly (see companion dependency note above).
