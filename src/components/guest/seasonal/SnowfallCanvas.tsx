@@ -49,9 +49,12 @@ function rand(min: number, max: number): number {
 export function SnowfallCanvas({
   mode,
   theme = 'dark',
+  calm = false,
 }: {
   mode: SeasonalMode;
   theme?: SeasonalTheme;
+  /** Reduced-motion mode: fewer flakes and slower fall, never hidden. */
+  calm?: boolean;
 }) {
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
@@ -142,15 +145,27 @@ export function SnowfallCanvas({
 
       const mobile = width < 768;
       const area = width * height;
-      const targetBack = Math.round(
-        mobile
-          ? Math.max(34, Math.min(64, area / 10000))
-          : Math.max(70, Math.min(150, area / 9000)),
+      const densityScale = calm ? 0.5 : 1;
+      const targetBack = Math.max(
+        24,
+        Math.round(
+          (mobile
+            ? Math.max(34, Math.min(64, area / 10000))
+            : Math.max(70, Math.min(150, area / 9000))) * densityScale,
+        ),
       );
-      const targetFront = Math.round(
-        mobile ? Math.max(5, Math.min(10, area / 70000)) : Math.max(10, Math.min(22, area / 70000)),
+      const targetFront = Math.max(
+        4,
+        Math.round(
+          (mobile
+            ? Math.max(5, Math.min(10, area / 70000))
+            : Math.max(10, Math.min(22, area / 70000))) * densityScale,
+        ),
       );
-      const targetSparkles = Math.round((mobile ? 7 : 14) * config.sparkleDensity);
+      const targetSparkles = Math.max(
+        4,
+        Math.round((mobile ? 7 : 14) * config.sparkleDensity * densityScale),
+      );
 
       const keepBack = snow.filter((f) => f.layer === 'back');
       const keepFront = snow.filter((f) => f.layer === 'front');
@@ -246,9 +261,9 @@ export function SnowfallCanvas({
     const frame = (ts: number) => {
       if (!running) return;
       const dtMs = Math.min(50, lastTs ? ts - lastTs : 16);
-      const step = dtMs / 16.67;
+      const step = (dtMs / 16.67) * (calm ? 0.4 : 1);
       lastTs = ts;
-      elapsed += dtMs;
+      elapsed += dtMs * (calm ? 0.4 : 1);
 
       backCtx.clearRect(0, 0, width, height);
       frontCtx.clearRect(0, 0, width, height);
@@ -331,7 +346,7 @@ export function SnowfallCanvas({
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [mode, theme]);
+  }, [mode, theme, calm]);
 
   return (
     <>

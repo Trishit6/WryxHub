@@ -34,8 +34,8 @@ function useReducedMotion(): boolean {
  * Mounted on `/` (full seasonal layer) and on `/manifesto` and `/arsenal`
  * with `snowOnly` (snowfall only). Renders nothing outside the configured
  * seasonal dates (unless `?season=` is set for preview). Under reduced motion
- * the landing page keeps only the static greeting and unlit string lights,
- * while `snowOnly` renders no animation.
+ * the snowfall stays visible in a calmer mode (fewer, slower flakes) and the
+ * cursor trail is disabled.
  */
 export function SeasonalEffects({ snowOnly = false }: { snowOnly?: boolean } = {}) {
   const [mode] = useState<SeasonalMode | null>(() =>
@@ -49,12 +49,12 @@ export function SeasonalEffects({ snowOnly = false }: { snowOnly?: boolean } = {
   const theme = isDark ? 'dark' : 'light';
 
   if (snowOnly) {
-    return reduced ? null : <SnowfallCanvas mode={mode} theme={theme} />;
+    return <SnowfallCanvas mode={mode} theme={theme} calm={reduced} />;
   }
 
   return (
     <>
-      {!reduced && <SnowfallCanvas mode={mode} theme={theme} />}
+      <SnowfallCanvas mode={mode} theme={theme} calm={reduced} />
       {!reduced && <CursorSnow mode={mode} theme={theme} />}
       {config.lights && <SeasonalLights />}
       {config.christmasDecor && <ChristmasDecor />}

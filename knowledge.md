@@ -3,7 +3,7 @@
 ## What this is
 
 WryxHub is a single-package Discord-style community/creator workspace SPA.
-Stack: Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, pnpm. No backend server is needed for local-first mode. Convex was removed.
+Stack: Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, pnpm. No backend server is needed for local-first mode.
 
 Three layers:
 
@@ -11,7 +11,7 @@ Three layers:
 - **Supabase** (optional live backend) — `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`. Mounts only when Clerk is also configured, because the live backend needs a Clerk JWT.
 - **Clerk** (optional auth) — `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts in `localStorage`.
 
-Trust `package.json`, `src/`, `supabase/`, and `AGENTS.md` over other docs when they conflict. Leftover `VITE_CONVEX_*` keys in `.env.local` and Convex comments in code are stale.
+Trust `package.json`, `src/`, `supabase/`, and `AGENTS.md` over other docs when they conflict.
 
 Folders **not** in the root build/typecheck (run their own commands inside them):
 
@@ -27,11 +27,11 @@ Folders **not** in the root build/typecheck (run their own commands inside them)
 pnpm install      # dependencies (pnpm-lock.yaml)
 pnpm dev          # Vite dev server
 pnpm typecheck    # tsc -b — main gate (tsconfig.app.json + tsconfig.node.json)
-pnpm test         # tsx --test src/utils/*.test.ts (node:test)
+pnpm test         # tsx --test src/utils/*.test.ts (node:test; 30 test files)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
 pnpm build:studio # Rust/WASM build for wryxstudio
-pnpm build:wasm   # points to wryxos/build.sh, not in this checkout
+pnpm build:wasm   # bash wryxos/build.sh (not in this checkout)
 supabase db push                  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
 ```
@@ -51,8 +51,9 @@ src/
   App.tsx               workspace state, handlers, route effect, lazy views
   types.ts              shared types and WorkspaceScreen union
   routes/paths.ts       screens <-> URLs, resolveRoute, admin paths
-  views/                lazy-loaded screens (incl. StudyZoneView)
+  views/                lazy-loaded screens (incl. StudyZoneView, DevZoneView, DesignZoneView)
   pages/                guest pages and auth pages
+  layouts/              layout shells (e.g. GuestLayout)
   components/           sidebars, header, auth, UserAvatar, Icon, calling, music, study
   data/mockData.ts      demo seed data and IMAGES map
   api/client.ts         REST client used only by Study Zone
@@ -64,11 +65,12 @@ src/
   utils/                pure logic and node:test files (src/utils/*.test.ts)
   devzone/wryxos/       TypeScript desktop OS
   devzone/wryxstudio/   WryxStudio UI + WASM loader
+  three/                React Three Fiber scene helpers
   index.css             Tailwind tokens + clay-* utilities
   tokens.css            clay surface/shadow vars, theme scopes
-shared/                 pure rules shared with Edge Functions (mirrored in supabase/functions/_shared/; currently identical — update both)
+shared/                 pure rules shared with Edge Functions (mirrored in supabase/functions/_shared/; update both)
 supabase/
-  migrations/           schema + RLS/storage/realtime + streams schema
+  migrations/           schema + RLS/storage/realtime + realtime fix + streams schema (4 files)
   functions/api/        one router Edge Function; modules in core/
   functions/jamendo/    public Jamendo proxy (GET)
   functions/study-files/ public Study file list + signed URLs (GET)
@@ -80,7 +82,7 @@ nginx.conf, vercel.json static deploy config
 
 ## Routing and navigation
 
-- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths (`/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/parties`, `/streams`, `/streams/setup`, `/music`, `/dev-zone`, `/design-zone`, `/settings`, `/call`, `/zones/<slug>`, `/streams/live/<externalId>`, `/streams/<replayId>`, `/admin/*`).
+- URLs are the source of truth. `src/routes/paths.ts` maps screens to paths (`/overview`, `/inbox`, `/friends`, `/discover`, `/crew`, `/parties`, `/streams`, `/streams/setup`, `/music`, `/dev-zone`, `/design-zone`, `/settings`, `/call`, `/call/direct`, `/zones/<slug>`, `/streams/live/<externalId>`, `/streams/<replayId>`, `/admin/*`).
 - `src/main.tsx` mounts public guest routes (`/`, `/manifesto`, `/arsenal`, `/signal`), auth routes (`/login`, `/signup`, `/sso-callback`, `/admin/login`), the legacy `/app` redirect, and one `*` catch-all `WorkspaceRoute` so the workspace never remounts. `src/App.tsx` syncs `activeScreen` from the pathname via `resolveRoute`; switch screens by navigating with `screenPath`/`zonePath`, never by setting `activeScreen` alone.
 - `/zones/<slug>` opens `dashboard`, unless the zone is `dev` → `dev-zone` or `design` → `design-zone`. `slug === 'study'` renders `StudyZoneView`; study tabs are query params (`/zones/study?tab=...`).
 - Adding a screen: extend `WorkspaceScreen` in `src/types.ts` → update `PAGE_PATHS`, `PATH_TO_SCREEN`, `screenPath` in `src/routes/paths.ts` (admin screens also need `ADMIN_PATHS`) → create `src/views/XView.tsx` → lazy import + render branch in `src/App.tsx` → nav in `LeftSidebar.tsx` (or `AdminLeftSidebar.tsx`).
