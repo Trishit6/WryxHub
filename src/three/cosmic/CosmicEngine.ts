@@ -98,10 +98,11 @@ export class CosmicEngine {
     themeMix: 0,
     speedScale: 1.0,
     heroReveal: 1.0,
-    coreRotY: 0,
+    sphereRotY: 0,
     waveRotZ: 0,
     counterRotY: 0,
-    engraveRotY: 0,
+    ringA: 0,
+    ringB: 0,
     configZoom: 1.0,
     configYOffset: 0,
   };
@@ -119,6 +120,11 @@ export class CosmicEngine {
   private heroAnchor: HTMLElement | null = null;
   private perfFrames = 0;
   private perfLast = performance.now();
+  private heroInView = true;
+  private observedAnchor: HTMLElement | null = null;
+  private heroObserver: IntersectionObserver | null = null;
+  /** Hero-only clock: advances only while the hero core is on screen. */
+  private heroElapsed = 0;
 
   private readonly onWindowPointerMove = (e: PointerEvent): void => {
     const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
@@ -214,6 +220,18 @@ export class CosmicEngine {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
 
+    // Off-screen guard: when the hero anchor leaves the viewport only the hero core
+    // stops updating. The backdrop and starfield keep rendering on the rest of the page.
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.heroObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (entry) this.heroInView = entry.isIntersecting;
+        },
+        { rootMargin: '40px' }
+      );
+    }
+
     this.stepFrame(0);
     this.loop();
   }
@@ -225,10 +243,14 @@ export class CosmicEngine {
     if (this.reducedMotion) return;
 
     this.gsapTweens.push(
-      gsap.to(this.animState, { coreRotY: Math.PI * 2, duration: 48, repeat: -1, ease: 'none' }),
-      gsap.to(this.animState, { waveRotZ: Math.PI * 2, duration: 66, repeat: -1, ease: 'none' }),
-      gsap.to(this.animState, { counterRotY: -Math.PI * 2, duration: 56, repeat: -1, ease: 'none' }),
-      gsap.to(this.animState, { engraveRotY: Math.PI * 2, duration: 88, repeat: -1, ease: 'none' })
+      // Central sphere: one slow turn about its own axis (~48 s per turn)
+      gsap.to(this.animState, { sphereRotY: Math.PI * 2, duration: 48, repeat: -1, ease: 'none' }),
+      // The two crossing rings tumble in opposite directions
+      gsap.to(this.animState, { ringA: Math.PI * 2, duration: 26, repeat: -1, ease: 'none' }),
+      gsap.to(this.animState, { ringB: -Math.PI * 2, duration: 34, repeat: -1, ease: 'none' }),
+      // Gentle independent sway keeps the wide horizontal energy bands facing the viewer
+      gsap.fromTo(this.animState, { waveRotZ: -0.12 }, { waveRotZ: 0.12, duration: 32, repeat: -1, yoyo: true, ease: 'sine.inOut' }),
+      gsap.fromTo(this.animState, { counterRotY: 0.26 }, { counterRotY: -0.26, duration: 30, repeat: -1, yoyo: true, ease: 'sine.inOut' })
     );
   }
 
@@ -313,10 +335,24 @@ export class CosmicEngine {
       const worldX = (cx / width - 0.5) * vWidth;
       const worldY = (0.5 - cy / height) * vHeight + this.animState.configYOffset;
 
-      // Target sphere diameter ~44% of anchor min dimension (40–45% of the right-side visualization area)
-      const minDimPx = Math.min(rect.width, rect.height);
-      const targetWorldDiameter = (minDimPx / height) * vHeight * 0.44;
-      const scale = Math.max(0.45, Math.min(1.45, (targetWorldDiameter / (1.48 * 2)) * this.animState.configZoom));
+      if (this.heroObserver && this.observedAnchor !== anchor) {
+        if (this.observedAnchor) this.heroObserver.unobserve(this.observedAnchor);
+        this.heroObserver.observe(anchor);
+        this.observedAnchor = anchor;
+        this.heroInView = true;
+      }
+
+      // Sphere diameter is ~45% of the hero visual area's height, then clamped so the
+      // full orbit system (max extent ~2.9 local units) always fits inside the anchor.
+      const targetWorldDiameter = ((rect.height * 0.45) / height) * vHeight;
+      const maxSystemLocal = 2.9;
+      const fitByWidth = ((rect.width * 0.5 - 6) / height) * vHeight / maxSystemLocal;
+      const fitByHeight = ((rect.height * 0.5 - 6) / height) * vHeight / maxSystemLocal;
+      const fitScale = Math.max(0.2, Math.min(fitByWidth, fitByHeight));
+      const scale = Math.max(
+        0.45,
+        Math.min(1.45, Math.min((targetWorldDiameter / (1.48 * 2)) * this.animState.configZoom, fitScale))
+      );
 
       this.lastAnchorX = worldX;
       this.lastAnchorY = worldY;
@@ -332,7 +368,8 @@ export class CosmicEngine {
     this.heroCore.root.scale.setScalar(
       this.lastAnchorScale * (0.9 + 0.1 * this.animState.heroReveal)
     );
-    this.heroCore.root.visible = this.animState.heroReveal > 0.01;
+    const heroOnScreen = anchor ? this.heroInView : true;
+    this.heroCore.root.visible = this.animState.heroReveal > 0.01 && heroOnScreen;
   }
 
   private stepFrame(dt: number): void {
@@ -351,9 +388,11 @@ export class CosmicEngine {
 
     this.syncHeroCoreTransform();
     if (this.heroCore.root.visible) {
+      // Hero clock runs only while the hero core is on screen (root.visible is false off screen).
+      this.heroElapsed += dt * this.animState.speedScale;
       this.heroCore.root.rotation.y = this.pointerSmoothX * 0.2 + this.dragRotY;
       this.heroCore.root.rotation.x = -this.pointerSmoothY * 0.12 + this.dragRotX;
-      this.heroCore.update(t, mix, this.animState.heroReveal, this.camera.quaternion, this.animState);
+      this.heroCore.update(this.heroElapsed, mix, this.animState.heroReveal, this.camera.quaternion, this.animState);
     }
 
     this.renderer.render(this.scene, this.camera);
@@ -385,6 +424,7 @@ export class CosmicEngine {
     gsap.killTweensOf(this.animState);
 
     this.resizeObserver?.disconnect();
+    this.heroObserver?.disconnect();
     window.removeEventListener('pointermove', this.onWindowPointerMove);
     window.removeEventListener('wryx:hero-core-drag', this.onHeroDragEvent);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);

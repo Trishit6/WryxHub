@@ -40,6 +40,7 @@ export class CommunicationCoreGroup {
   public readonly waveGroup = new THREE.Group();
   public readonly counterWaveGroup = new THREE.Group();
   public readonly engravingGroup = new THREE.Group();
+  public readonly spinGroup = new THREE.Group();
   public readonly networkNodes: NetworkNodes;
 
   private darkInteriorMat!: THREE.ShaderMaterial;
@@ -55,13 +56,19 @@ export class CommunicationCoreGroup {
   private limeFlare!: THREE.Sprite;
   private waveMats: THREE.ShaderMaterial[] = [];
   private engravingMats: THREE.ShaderMaterial[] = [];
+  private ringMeshes: THREE.Mesh[] = [];
+  private glintMats: THREE.SpriteMaterial[] = [];
   private sparkMat!: THREE.ShaderMaterial;
   private isDark: boolean;
 
   constructor(initialThemeMix: number, lowDetail = false) {
     this.isDark = initialThemeMix < 0.5;
     this.root.add(this.coreGroup);
-    this.coreGroup.add(this.waveGroup, this.counterWaveGroup, this.engravingGroup);
+    // The glass shells and the two crossing rings turn on the sphere's own axis (48 s).
+    // The wide energy bands stay in the core frame so they remain wide and horizontal
+    // at every moment of the turn, with only a gentle sway.
+    this.coreGroup.add(this.spinGroup, this.waveGroup, this.counterWaveGroup);
+    this.spinGroup.add(this.engravingGroup);
 
     this.buildGlassLayers(initialThemeMix);
     this.buildInternalWaveforms(initialThemeMix, lowDetail);
@@ -74,7 +81,8 @@ export class CommunicationCoreGroup {
         darkCyan: DARK_CYAN,
         lightCyan: LIGHT_CYAN,
       },
-      initialThemeMix
+      initialThemeMix,
+      { design: 'hero' }
     );
     this.root.add(this.networkNodes.group);
   }
@@ -109,7 +117,7 @@ export class CommunicationCoreGroup {
           float corner = smoothstep(-0.15, 0.55, uv.x * 0.75 + uv.y * 0.85);
           vec3 core = mix(vec3(0.24, 0.74, 0.92), vec3(0.62, 0.94, 0.42), corner * 0.5);
           vec3 col = mix(vec3(0.18, 0.62, 0.78), core, glow * 0.55);
-          float alpha = glow * mix(0.36, 0.32, uThemeMix) * uReveal;
+          float alpha = glow * mix(0.22, 0.2, uThemeMix) * uReveal;
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -180,11 +188,11 @@ export class CommunicationCoreGroup {
         void main() {
           float ndotv = clamp(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0, 1.0);
           // Clear tinted glass center, slightly denser toward the rim for optical depth
-          vec3 darkCol = mix(vec3(0.075, 0.2, 0.27), vec3(0.024, 0.066, 0.105), ndotv);
-          // Light mode keeps a smoked dark-teal glass interior so the inner glow reads like dark mode
-          vec3 lightCol = mix(vec3(0.11, 0.25, 0.33), vec3(0.05, 0.13, 0.2), ndotv);
+          vec3 darkCol = mix(vec3(0.11, 0.26, 0.34), vec3(0.05, 0.13, 0.19), ndotv);
+          // Light mode keeps a smoked teal glass interior so the inner glow reads like dark mode
+          vec3 lightCol = mix(vec3(0.12, 0.27, 0.35), vec3(0.06, 0.15, 0.22), ndotv);
           vec3 col = mix(darkCol, lightCol, uThemeMix);
-          float alpha = mix(0.15 - ndotv * 0.05, 0.86 - ndotv * 0.04, uThemeMix) * uReveal;
+          float alpha = mix(0.09 - ndotv * 0.04, 0.78 - ndotv * 0.04, uThemeMix) * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.65));
         }
       `,
@@ -194,7 +202,7 @@ export class CommunicationCoreGroup {
       this.darkInteriorMat
     );
     darkInterior.renderOrder = 1;
-    this.coreGroup.add(darkInterior);
+    this.spinGroup.add(darkInterior);
 
     // 2b. Inner transparent glass shell: faint cyan/lime Fresnel rim for layered optical depth
     this.innerGlassMat = new THREE.ShaderMaterial({
@@ -205,6 +213,7 @@ export class CommunicationCoreGroup {
       uniforms: {
         uTime: { value: 0 },
         uReveal: { value: 1 },
+        uPulse: { value: 0 },
         uThemeMix: { value: themeMix },
         uDarkCyan: { value: DARK_CYAN.clone() },
         uDarkLime: { value: DARK_LIME.clone() },
@@ -226,6 +235,7 @@ export class CommunicationCoreGroup {
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uReveal;
+        uniform float uPulse;
         uniform float uThemeMix;
         uniform vec3 uDarkCyan;
         uniform vec3 uDarkLime;
@@ -248,7 +258,9 @@ export class CommunicationCoreGroup {
           float caustic = (causticA + causticB) * rim;
           vec3 col = mix(cyan, lime, limeMix) * (rim * 0.78 + 0.05)
                    + mix(cyan, lime, limeMix) * caustic * 0.16;
-          float alpha = (rim * 0.42 + 0.05 + caustic * 0.1) * uReveal;
+          // Heartbeat gently brightens the inner glass glow
+          col *= 0.86 + 0.32 * uPulse;
+          float alpha = (rim * 0.42 + 0.05 + caustic * 0.1) * (0.86 + 0.3 * uPulse) * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         }
       `,
@@ -258,7 +270,7 @@ export class CommunicationCoreGroup {
       this.innerGlassMat
     );
     innerGlass.renderOrder = 1;
-    this.coreGroup.add(innerGlass);
+    this.spinGroup.add(innerGlass);
 
     // 3. Outer physical clearcoat shell catching studio softbox PMREM reflections
     this.outerGlassMat = new THREE.MeshPhysicalMaterial({
@@ -270,9 +282,9 @@ export class CommunicationCoreGroup {
       reflectivity: 0.95,
       ior: 1.5,
       specularIntensity: 1.0,
-      envMapIntensity: this.isDark ? 1.55 : 1.35,
+      envMapIntensity: this.isDark ? 1.4 : 1.25,
       transparent: true,
-      opacity: this.isDark ? 0.14 : 0.12,
+      opacity: this.isDark ? 0.12 : 0.1,
       depthWrite: false,
     });
     const outerGlass = new THREE.Mesh(
@@ -280,7 +292,7 @@ export class CommunicationCoreGroup {
       this.outerGlassMat
     );
     outerGlass.renderOrder = 4;
-    this.coreGroup.add(outerGlass);
+    this.spinGroup.add(outerGlass);
 
     // 4. Crisp double Fresnel rim: cyan outer edge with lime inner arc + studio speculars
     this.fresnelMat = new THREE.ShaderMaterial({
@@ -290,6 +302,7 @@ export class CommunicationCoreGroup {
       uniforms: {
         uTime: { value: 0 },
         uReveal: { value: 1 },
+        uPulse: { value: 0 },
         uThemeMix: { value: themeMix },
         uDarkCyan: { value: DARK_CYAN.clone() },
         uDarkLime: { value: DARK_LIME.clone() },
@@ -311,6 +324,7 @@ export class CommunicationCoreGroup {
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uReveal;
+        uniform float uPulse;
         uniform float uThemeMix;
         uniform vec3 uDarkCyan;
         uniform vec3 uDarkLime;
@@ -324,16 +338,17 @@ export class CommunicationCoreGroup {
           vec3 V = normalize(vViewDir);
           float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
 
-          // Luminous glass edge: cyan at left/lower, lime at upper/right
+          // Luminous glass edge: pale cyan-white with a subtle lime accent
           float rimTight = pow(1.0 - ndotv, 4.0);
-          float rimMid = pow(1.0 - ndotv, 2.4) * 0.28;
+          float rimMid = pow(1.0 - ndotv, 2.4) * 0.26;
 
           float limeArc = smoothstep(0.02, 0.78, vLocal.x * 0.66 + vLocal.y * 0.74 + 0.05 * sin(uTime * 0.35 + vLocal.z * 2.5));
           vec3 cyan = mix(uDarkCyan, uLightCyan, uThemeMix);
           vec3 lime = mix(uDarkLime, uLightLime, uThemeMix);
-          vec3 rimCol = mix(cyan, lime, limeArc * 0.68);
+          vec3 rimCol = mix(cyan, lime, limeArc * 0.42);
+          rimCol = mix(rimCol, vec3(0.86, 0.97, 1.0), 0.34);
 
-          // Inner lime rim band just inside the cyan outer edge
+          // Inner lime rim band just inside the outer edge
           float rimLime = pow(1.0 - ndotv, 3.2) * smoothstep(0.08, 0.82, vLocal.y * 0.72 + vLocal.x * 0.44);
 
           // Crisp subtle studio glass specular reflections
@@ -346,14 +361,15 @@ export class CommunicationCoreGroup {
           vec3 H2 = normalize(L2 + V);
           float specRight = pow(max(0.0, dot(N, H2)), 64.0);
 
-          vec3 col = rimCol * (rimTight * 1.25 + rimMid)
-                   + lime * rimLime * 0.36
-                   + cyan * rimTight * 0.25
-                   + vec3(0.86, 0.96, 1.0) * (specPin * 0.78 + specArc * mix(0.62, 0.55, uThemeMix))
-                   + lime * (specRight * 0.38);
+          vec3 col = rimCol * (rimTight * 1.0 + rimMid)
+                   + lime * rimLime * 0.24
+                   + cyan * rimTight * 0.16
+                   + vec3(0.86, 0.96, 1.0) * (specPin * 0.8 + specArc * mix(0.62, 0.55, uThemeMix))
+                   + lime * (specRight * 0.34);
+          col *= 0.88 + 0.24 * uPulse;
 
-          float alpha = (rimTight * 0.85 + rimMid * 0.68 + rimLime * 0.28 + specPin * 0.52 + specArc * 0.35 + specRight * 0.3)
-                      * uReveal;
+          float alpha = (rimTight * 0.68 + rimMid * 0.6 + rimLime * 0.2 + specPin * 0.58 + specArc * 0.35 + specRight * 0.28)
+                      * (0.88 + 0.22 * uPulse) * uReveal;
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         }
       `,
@@ -363,14 +379,24 @@ export class CommunicationCoreGroup {
       this.fresnelMat
     );
     fresnelMesh.renderOrder = 5;
-    this.coreGroup.add(fresnelMesh);
+    this.spinGroup.add(fresnelMesh);
 
-    // 5. Delicate inner concentric optical engraving arcs
-    const arcs = [
-      { rx: Math.PI / 2 - 0.2, ry: 0.28, r: CORE_RADIUS * 0.94, tube: 0.0036, opacity: 0.2 },
-      { rx: 0.34, ry: -0.72, r: CORE_RADIUS * 0.92, tube: 0.0028, opacity: 0.14 },
+    // 5. Two crossing tilted rings (lime + cyan), hugging the glass shell. Each ring
+    //    tumbles about its own axis in a different direction (driven from CosmicEngine).
+    const ringDefs: {
+      color: 'lime' | 'cyan';
+      r: number;
+      tube: number;
+      tilt: [number, number, number];
+      phase: number;
+      opacity: number;
+    }[] = [
+      { color: 'lime', r: CORE_RADIUS * 0.96, tube: 0.012, tilt: [1.02, 0.0, 0.38], phase: 0.0, opacity: 0.72 },
+      { color: 'cyan', r: CORE_RADIUS * 0.995, tube: 0.011, tilt: [-0.72, 0.05, -0.56], phase: 1.9, opacity: 0.68 },
     ];
-    arcs.forEach((cfg, idx) => {
+    ringDefs.forEach((cfg) => {
+      const darkCol = cfg.color === 'lime' ? DARK_LIME : DARK_CYAN;
+      const lightCol = cfg.color === 'lime' ? LIGHT_LIME : LIGHT_CYAN;
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -378,11 +404,12 @@ export class CommunicationCoreGroup {
         uniforms: {
           uTime: { value: 0 },
           uOpacity: { value: cfg.opacity },
-          uPhase: { value: idx * 2.1 },
+          uPhase: { value: cfg.phase },
           uReveal: { value: 1 },
+          uPulse: { value: 0 },
           uThemeMix: { value: themeMix },
-          uDarkCyan: { value: DARK_CYAN.clone() },
-          uDarkLime: { value: DARK_LIME.clone() },
+          uDarkCol: { value: darkCol.clone() },
+          uLightCol: { value: lightCol.clone() },
         },
         vertexShader: /* glsl */ `
           varying float vU;
@@ -396,21 +423,55 @@ export class CommunicationCoreGroup {
           uniform float uOpacity;
           uniform float uPhase;
           uniform float uReveal;
+          uniform float uPulse;
           uniform float uThemeMix;
-          uniform vec3 uDarkCyan;
-          uniform vec3 uDarkLime;
+          uniform vec3 uDarkCol;
+          uniform vec3 uLightCol;
           varying float vU;
           void main() {
-            float fade = pow(0.5 + 0.5 * sin(vU * 6.2831853 + uPhase + uTime * 0.18), 1.8);
-            vec3 col = mix(uDarkCyan, uDarkLime, 0.28 * (0.5 + 0.5 * cos(vU * 6.2831853)));
-            gl_FragColor = vec4(col, fade * uOpacity * mix(1.0, 1.2, uThemeMix) * uReveal);
+            vec3 col = mix(uDarkCol, uLightCol, uThemeMix);
+            float a = vU * 6.2831853;
+            // Bright energy pulses travelling around the ring
+            float pulse = pow(0.5 + 0.5 * sin(a * 2.0 - uTime * 0.9 + uPhase), 3.0);
+            float fade = 0.42 + 0.58 * (0.5 + 0.5 * sin(a + uPhase * 1.7 + uTime * 0.22));
+            col = mix(col, vec3(0.9, 0.98, 1.0), pulse * 0.35);
+            float alpha = uOpacity * (0.5 + 0.5 * pulse) * fade * (0.85 + 0.3 * uPulse) * uReveal;
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
           }
         `,
       });
-      const mesh = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, cfg.tube, 6, 128), mat);
-      mesh.rotation.set(cfg.rx, cfg.ry, 0);
-      this.engravingGroup.add(mesh);
+      const tiltGroup = new THREE.Group();
+      tiltGroup.rotation.set(cfg.tilt[0], cfg.tilt[1], cfg.tilt[2]);
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, cfg.tube, 8, 160), mat);
+      mesh.renderOrder = 1.5;
+      tiltGroup.add(mesh);
+      this.engravingGroup.add(tiltGroup);
+      this.ringMeshes.push(mesh);
       this.engravingMats.push(mat);
+    });
+
+    // 6. Two soft light glints that ride on the glass surface inside spinGroup, so the
+    //    48 s turn of the sphere reads as a slow rotating reflection.
+    const glintDefs: { pos: [number, number, number]; scale: number; color: string; opacity: number }[] = [
+      { pos: [0.72, 0.52, 0.62], scale: 0.58, color: '#D4F7FF', opacity: 0.42 },
+      { pos: [-0.62, -0.38, 0.7], scale: 0.42, color: '#C7F78A', opacity: 0.28 },
+    ];
+    glintDefs.forEach((cfg) => {
+      const dir = new THREE.Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2]).normalize();
+      const mat = new THREE.SpriteMaterial({
+        map: this.flareTex,
+        color: new THREE.Color(cfg.color),
+        transparent: true,
+        opacity: cfg.opacity,
+        depthWrite: false,
+        blending: additive,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.copy(dir).multiplyScalar(CORE_RADIUS * 0.9);
+      sprite.scale.setScalar(CORE_RADIUS * cfg.scale);
+      sprite.renderOrder = 5.5;
+      this.spinGroup.add(sprite);
+      this.glintMats.push(mat);
     });
   }
 
@@ -435,6 +496,7 @@ export class CommunicationCoreGroup {
       uniforms: {
         uTime: { value: 0 },
         uReveal: { value: 1 },
+        uPulse: { value: 0 },
         uThemeMix: { value: themeMix },
         uDarkCyan: { value: DARK_CYAN.clone() },
         uDarkLime: { value: DARK_LIME.clone() },
@@ -458,6 +520,7 @@ export class CommunicationCoreGroup {
       `,
       fragmentShader: /* glsl */ `
         uniform float uReveal;
+        uniform float uPulse;
         uniform float uThemeMix;
         uniform vec3 uDarkCyan;
         uniform vec3 uDarkLime;
@@ -473,7 +536,7 @@ export class CommunicationCoreGroup {
           vec3 lime = mix(uDarkLime, uLightLime, uThemeMix);
           vec3 ice = mix(uLightCyan, vec3(0.92, 0.98, 1.0), 0.6);
           vec3 col = vTone > 0.8 ? ice : (vTone > 0.52 ? lime : cyan);
-          gl_FragColor = vec4(col * 1.2, glow * glow * vTwinkle * 0.85 * uReveal);
+          gl_FragColor = vec4(col * 1.2, glow * glow * vTwinkle * 0.85 * (0.8 + 0.35 * uPulse) * uReveal);
         }
       `,
     });
@@ -485,8 +548,8 @@ export class CommunicationCoreGroup {
   public setTheme(isDark: boolean): void {
     this.isDark = isDark;
     this.outerGlassMat.color.set('#071219');
-    this.outerGlassMat.envMapIntensity = isDark ? 1.55 : 1.35;
-    this.outerGlassMat.opacity = isDark ? 0.14 : 0.12;
+    this.outerGlassMat.envMapIntensity = isDark ? 1.4 : 1.25;
+    this.outerGlassMat.opacity = isDark ? 0.12 : 0.1;
     this.outerGlassMat.needsUpdate = true;
 
     // Inner glows stay additive in both themes (they sit inside the dark glass orb)
@@ -515,20 +578,31 @@ export class CommunicationCoreGroup {
     themeMix: number,
     reveal: number,
     cameraQuat: THREE.Quaternion,
-    rotations: { coreRotY: number; waveRotZ: number; counterRotY: number; engraveRotY: number }
+    rotations: { sphereRotY: number; waveRotZ: number; counterRotY: number; ringA: number; ringB: number }
   ): void {
-    this.waveGroup.rotation.y = rotations.coreRotY;
-    this.waveGroup.rotation.z = rotations.waveRotZ * 0.2;
+    // Heartbeat: a soft "lub-dub" about every 2 seconds
+    const beatPhase = t * ((Math.PI * 2) / 2.0);
+    const lub = Math.pow(Math.max(0, Math.sin(beatPhase)), 8);
+    const dub = Math.pow(Math.max(0, Math.sin(beatPhase - 0.62)), 8);
+    const heartbeat = Math.min(1.2, lub + 0.55 * dub);
+
+    // Glass sphere, rings and glints turn slowly on the sphere's own axis (~48 s per turn)
+    this.spinGroup.rotation.y = rotations.sphereRotY;
+    this.spinGroup.scale.setScalar(1 + 0.014 * heartbeat);
+
+    // Wide horizontal energy bands keep a gentle sway; the two crossing rings turn in other directions
+    this.waveGroup.rotation.z = rotations.waveRotZ;
     this.counterWaveGroup.rotation.y = rotations.counterRotY;
-    this.counterWaveGroup.rotation.x = Math.sin(t * 0.26) * 0.14;
-    this.engravingGroup.rotation.y = rotations.engraveRotY;
-    this.engravingGroup.rotation.x = Math.cos(t * 0.18) * 0.1;
+    this.counterWaveGroup.rotation.x = Math.sin(t * 0.26) * 0.1;
+    if (this.glintMats[0]) this.glintMats[0].opacity = 0.42 * reveal * (0.88 + 0.22 * heartbeat);
+    if (this.glintMats[1]) this.glintMats[1].opacity = 0.28 * reveal * (0.88 + 0.22 * heartbeat);
+    if (this.ringMeshes[0]) this.ringMeshes[0].rotation.y = rotations.ringA;
+    if (this.ringMeshes[1]) this.ringMeshes[1].rotation.x = rotations.ringB;
     this.coreGroup.position.y = Math.sin(t * 0.58) * 0.05;
 
-    const flarePulse = 0.5 + 0.5 * Math.sin(t * 0.9);
-    this.coreFlareMat.opacity = (0.26 + 0.1 * flarePulse) * reveal;
-    this.coreFlare.scale.setScalar(CORE_RADIUS * (1.66 + 0.1 * flarePulse));
-    this.limeFlareMat.opacity = (0.13 + 0.06 * (0.5 + 0.5 * Math.sin(t * 0.7 + 1.3))) * reveal;
+    this.coreFlareMat.opacity = (0.24 + 0.1 * heartbeat) * reveal;
+    this.coreFlare.scale.setScalar(CORE_RADIUS * (1.62 + 0.12 * heartbeat));
+    this.limeFlareMat.opacity = (0.12 + 0.07 * (0.5 + 0.5 * Math.sin(t * 0.7 + 1.3)) + 0.05 * heartbeat) * reveal;
 
     this.backGlowMesh.quaternion.copy(cameraQuat);
     this.backGlowMat.uniforms.uReveal.value = reveal;
@@ -540,25 +614,30 @@ export class CommunicationCoreGroup {
     this.innerGlassMat.uniforms.uTime.value = t;
     this.innerGlassMat.uniforms.uReveal.value = reveal;
     this.innerGlassMat.uniforms.uThemeMix.value = themeMix;
+    this.innerGlassMat.uniforms.uPulse.value = heartbeat;
 
     this.fresnelMat.uniforms.uTime.value = t;
     this.fresnelMat.uniforms.uReveal.value = reveal;
     this.fresnelMat.uniforms.uThemeMix.value = themeMix;
+    this.fresnelMat.uniforms.uPulse.value = heartbeat;
 
     this.sparkMat.uniforms.uTime.value = t;
     this.sparkMat.uniforms.uReveal.value = reveal;
     this.sparkMat.uniforms.uThemeMix.value = themeMix;
+    this.sparkMat.uniforms.uPulse.value = heartbeat;
 
     for (let i = 0; i < this.waveMats.length; i++) {
       this.waveMats[i].uniforms.uTime.value = t;
       this.waveMats[i].uniforms.uReveal.value = reveal;
       this.waveMats[i].uniforms.uThemeMix.value = themeMix;
+      this.waveMats[i].uniforms.uPulse.value = heartbeat;
     }
 
     for (let i = 0; i < this.engravingMats.length; i++) {
       this.engravingMats[i].uniforms.uTime.value = t;
       this.engravingMats[i].uniforms.uReveal.value = reveal;
       this.engravingMats[i].uniforms.uThemeMix.value = themeMix;
+      this.engravingMats[i].uniforms.uPulse.value = heartbeat;
     }
 
     this.networkNodes.update(t, themeMix, reveal, cameraQuat);
