@@ -1,4 +1,4 @@
-<div align="center">
+ <div align="center">
 
 # WryxHub
 
@@ -552,5 +552,3 @@ Bug reports and focused pull requests are welcome via [GitHub Issues](https://gi
 ## Credits
 
 WryxHub is built with open-source software and third-party services including React, Vite, TypeScript, Tailwind CSS, Supabase, Clerk, Jamendo, Resend, Lucide, Three.js/React Three Fiber, PostHog, `node-pty`, and `ws`. Repository: [`PrinceDeveloper-hub/WryxHub`](https://github.com/PrinceDeveloper-hub/WryxHub).
-#   W r y x h u b  
- 

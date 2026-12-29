@@ -3,7 +3,7 @@
 ## What this is
 
 WryxHub is a single-package Discord-style community/creator workspace SPA.
-Stack: Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, pnpm.
+Stack: Vite 7, React 19, TypeScript 5.9, Tailwind CSS 4, pnpm. No backend server is needed for local-first mode. Convex was removed.
 
 Three layers:
 
@@ -11,7 +11,7 @@ Three layers:
 - **Supabase** (optional live backend) — `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`. Mounts only when Clerk is also configured, because the live backend needs a Clerk JWT.
 - **Clerk** (optional auth) — `VITE_CLERK_PUBLISHABLE_KEY`; otherwise on-device accounts in `localStorage`.
 
-Trust `package.json`, `src/`, `supabase/`, and `AGENTS.md` over other docs when they conflict.
+Trust `package.json`, `src/`, `supabase/`, and `AGENTS.md` over other docs when they conflict. Leftover `VITE_CONVEX_*` keys in `.env.local` and Convex comments in code are stale.
 
 Folders **not** in the root build/typecheck (run their own commands inside them):
 
@@ -31,12 +31,12 @@ pnpm test         # tsx --test src/utils/*.test.ts (node:test)
 pnpm build        # tsc -b && vite build
 pnpm preview      # serve dist/
 pnpm build:studio # Rust/WASM build for wryxstudio
+pnpm build:wasm   # points to wryxos/build.sh, not in this checkout
 supabase db push                  # apply supabase/migrations
 supabase functions deploy api jamendo study-files
 ```
 
 - No lint script; do not invent `pnpm lint`. Verify with `pnpm typecheck` + `pnpm test`.
-- `pnpm build:wasm` points to `wryxos/build.sh`, which is not in this checkout; prebuilt WryxOS/WryxStudio artifacts live in `public/`.
 - Pure-logic tests live in `src/utils/*.test.ts`; `pnpm test` only globs that pattern. `wryxBridgeLinux.test.ts` and `wryxosCompanionSecurity.test.ts` import `companion/windows/src/*`, so install companion dependencies first or they fail with `Cannot find module 'ws'`.
 - `tsc -b` is project-wide and incremental (`node_modules/.tmp`); no single-file check. `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` are on, so unused imports/params fail the build.
 - Run one test file with `pnpm exec tsx --test src/utils/username.test.ts`.
